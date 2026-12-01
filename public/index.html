@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Here We Meet — a little place where we meet, play &amp; make memories</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -62,7 +62,45 @@ footer{padding:14px;text-align:center;font-size:12px;border-top:2px dashed var(-
 #view table td{min-width:34px}
 #memory-board button{min-width:0;min-height:64px;font-size:22px}
 #diff button{padding:0;box-shadow:0 0 0 2px #fff8}
-@media(max-width:520px){.page{width:100%;padding:0 6px}.head{padding:12px 8px}.logo{font-size:clamp(26px,8vw,42px)}.tabs{gap:3px;flex-wrap:wrap}.tabs a{padding:5px 7px;font-size:12px}.plaza{grid-template-columns:repeat(2,minmax(0,1fr))}#view .row input,#view .row select{max-width:100%;min-width:0}#view .card{overflow-wrap:anywhere}}
+@media (max-width: 768px){
+  html,body{overflow-x:hidden;max-width:100%}
+  .page{width:100%;max-width:100%;padding:0 6px;border-inline-width:2px;box-shadow:none;overflow-x:hidden}
+  .head{flex-direction:column;align-items:flex-start;min-height:auto;padding:12px 10px;gap:8px}
+  .head::after{inset:0;opacity:.35;-webkit-mask:linear-gradient(180deg,transparent,#000);mask:linear-gradient(180deg,transparent,#000)}
+  .logo{font-size:clamp(24px,7.5vw,42px);-webkit-text-stroke:3px #fff}
+  .tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:10px}
+  .tabs li{display:flex}
+  .tabs a{display:flex;align-items:center;justify-content:center;width:100%;min-height:44px;padding:8px 6px;font-size:13px;line-height:1.25;text-align:center;border:1px dashed var(--line);background:var(--paper)}
+  .cols{grid-template-columns:minmax(0,1fr);padding:10px;gap:12px}
+  .cols>*,.box,.in,#view,#gm{min-width:0;max-width:100%}
+  .hello{flex-direction:column;align-items:center;text-align:center}
+  .feed li{flex-direction:column;align-items:flex-start;text-align:left}
+  .hello .wc,.hello img{max-width:100%;height:auto}
+  .plaza{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .people{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .menu a{display:flex;align-items:center;min-height:44px;padding:8px 12px}
+  #view .row{flex-direction:column;align-items:stretch;gap:8px}
+  #view .row>*{max-width:100%;min-width:0}
+  #view .row label{display:flex;align-items:center;gap:8px;min-height:44px}
+  #view #mb .row{flex-direction:row;align-items:flex-start}
+  #view #mb .card{max-width:85%}
+  #view #pl .card.row{flex-direction:row;align-items:center}
+  #view .card,#view .in{overflow-wrap:anywhere;word-break:break-word}
+  #view input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="range"]),#view select,#view textarea{width:100% !important;min-height:44px;padding:10px 12px;font-size:16px;flex:none !important;max-width:100%;min-width:0}
+  #view input[type="checkbox"],#view input[type="radio"]{width:22px;height:22px;min-height:0;vertical-align:middle}
+  #view input[type="color"]{min-width:60px;min-height:44px;padding:2px}
+  #view input[type="range"]{width:100%;min-height:36px}
+  #view button:not([data-spot]),#view .btn,#view .row>a{min-height:44px;padding:10px 14px;font-size:15px;display:inline-flex;align-items:center;justify-content:center;text-align:center;box-sizing:border-box}
+  #view .row>button:not([data-spot]),#view .row>.btn,#view .row>a{width:100%}
+  #view button.sm{padding:10px 12px;font-size:14px}
+  #diff{grid-template-columns:minmax(0,1fr) !important;gap:12px !important}
+  #diff button[data-spot]{width:40px !important;height:40px !important;min-height:40px !important;padding:0 !important}
+  #memory-board{gap:6px !important;padding:4px 0 !important}
+  #memory-board button{min-height:60px;padding:6px;font-size:20px}
+  #board{max-width:100%}
+  #toast{max-width:calc(100vw - 24px) !important;left:12px;right:12px !important;bottom:12px !important;overflow:auto}
+  .modal,[role="dialog"],.dialog,.popup{max-width:calc(100vw - 24px) !important;max-height:calc(100dvh - 24px) !important;overflow:auto;box-sizing:border-box}
+}
 </style>
 </head>
 <body data-view="home">
