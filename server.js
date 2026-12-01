@@ -31,20 +31,22 @@ app.use(express.json({limit:"100kb"}));
 app.get("/health",(_req,res)=>res.json({ok:true,service:"here-we-meet"}));
 app.use(express.static(path.join(__dirname,"public"),{maxAge:"1h"}));
 const hash=(p,s)=>crypto.scryptSync(p,s,32).toString("hex");
-const ck=h=>Object.fromEntries((h||"").split(/;\s*/).filter(Boolean).map(c=>c.split("=")));
-const who=req=>{const t=ck(req.headers.cookie).t;const r=t&&one("SELECT uid FROM sess WHERE token=?",t);return r&&one("SELECT id,name,avatar,bio,bg,color FROM users WHERE id=?",r.uid)};
+const tokHash=t=>process.env.SESSION_SECRET?crypto.createHmac("sha256",process.env.SESSION_SECRET).update(t).digest("hex"):crypto.createHash("sha256").update(t).digest("hex");
+const ck=h=>Object.fromEntries((h||"").split(/;\s*/).filter(Boolean).map(c=>{const i=c.indexOf("=");return i<0?[c,""]:[c.slice(0,i),c.slice(i+1)]}));
+const who=req=>{const t=ck(req.headers.cookie).t;const r=t&&one("SELECT uid FROM sess WHERE token=?",tokHash(t));return r&&one("SELECT id,name,avatar,bio,bg,color FROM users WHERE id=?",r.uid)};
 const need=(req,res,next)=>{req.me=who(req);req.me?next():res.status(401).json({error:"Please log in"})};
-const hits={};const limit=(req,res,next)=>{const k=req.ip,n=Date.now();hits[k]=(hits[k]||[]).filter(t=>n-t<60000);if(hits[k].length>=10)return res.status(429).json({error:"Too many tries, wait a minute"});hits[k].push(n);next()};
+const hits=new Map();const limit=(req,res,next)=>{const k=req.path+":"+req.ip,n=Date.now();if(hits.size>1000){for(const [key,arr] of hits){const f=arr.filter(t=>n-t<60000);f.length?hits.set(key,f):hits.delete(key)}}const arr=(hits.get(k)||[]).filter(t=>n-t<60000);if(arr.length>=10){hits.set(k,arr);res.setHeader("Retry-After","60");return res.status(429).json({error:"Too many tries, wait a minute"})}arr.push(n);hits.set(k,arr);next()};
 const clean=(s,n)=>String(s||"").trim().slice(0,n);
-function login(res,uid){const t=crypto.randomBytes(24).toString("hex");run("INSERT INTO sess VALUES(?,?)",t,uid);res.setHeader("Set-Cookie",`t=${t}; HttpOnly; SameSite=Lax; Path=/; Max-Age=2592000${process.env.NODE_ENV==="production"?"; Secure":""}`)}
-app.post("/api/register",limit,(req,res)=>{const n=clean(req.body.name,16),p=String(req.body.pass||"");
+const sec=()=>process.env.NODE_ENV==="production"?"; Secure":"";
+function login(res,uid){const t=crypto.randomBytes(24).toString("hex");run("INSERT INTO sess VALUES(?,?)",tokHash(t),uid);res.setHeader("Set-Cookie",`t=${t}; HttpOnly; SameSite=Lax; Path=/; Max-Age=2592000${sec()}`)}
+app.post("/api/register",limit,(req,res)=>{const b=req.body&&typeof req.body==="object"?req.body:{};const n=clean(b.name,16),p=String(b.pass||"");
  if(!/^[\w-]{3,16}$/.test(n))return res.status(400).json({error:"Name: 3-16 letters, numbers, _ or -"});
  if(p.length<6)return res.status(400).json({error:"Password needs 6+ characters"});
  if(one("SELECT 1 FROM users WHERE name=?",n))return res.status(409).json({error:"That name is taken"});
  const s=crypto.randomBytes(16).toString("hex"),r=run("INSERT INTO users(name,salt,hash) VALUES(?,?,?)",n,s,hash(p,s));login(res,Number(r.lastInsertRowid));res.json({ok:1})});
-app.post("/api/login",limit,(req,res)=>{const u=one("SELECT * FROM users WHERE name=?",clean(req.body.name,16));
- if(!u||!crypto.timingSafeEqual(Buffer.from(u.hash),Buffer.from(hash(String(req.body.pass||""),u.salt))))return res.status(401).json({error:"Wrong name or password"});login(res,u.id);res.json({ok:1})});
-app.post("/api/logout",(req,res)=>{const t=ck(req.headers.cookie).t;if(t)run("DELETE FROM sess WHERE token=?",t);res.setHeader("Set-Cookie","t=; Max-Age=0; Path=/");res.json({ok:1})});
+app.post("/api/login",limit,(req,res)=>{const b=req.body&&typeof req.body==="object"?req.body:{};const u=one("SELECT * FROM users WHERE name=?",clean(b.name,16));const expected=u&&Buffer.from(u.hash),actual=u&&Buffer.from(hash(String(b.pass||""),u.salt));
+ if(!u||actual.length!==expected.length||!crypto.timingSafeEqual(expected,actual))return res.status(401).json({error:"Wrong name or password"});login(res,u.id);res.json({ok:1})});
+app.post("/api/logout",(req,res)=>{const t=ck(req.headers.cookie).t;if(t)run("DELETE FROM sess WHERE token=?",tokHash(t));res.setHeader("Set-Cookie",`t=; HttpOnly; SameSite=Lax; Max-Age=0; Path=/${sec()}`);res.json({ok:1})});
 app.get("/api/me",(req,res)=>res.json({me:who(req)}));
 const online=new Map(); // uid -> Set(ws)
 const isOn=id=>online.has(id);
@@ -55,7 +57,7 @@ app.get("/api/user/:name",need,(req,res)=>{const u=one("SELECT id,name,avatar,bi
  res.json({...u,online:isOn(u.id),friend:f?(f.status==="ok"?"friends":f.a===req.me.id?"sent":"received"):"none",
   guestbook:q("SELECT g.id,g.text,g.ts,u.name,u.avatar FROM guest g JOIN users u ON u.id=g.from_uid WHERE g.to_uid=? ORDER BY g.id DESC LIMIT 30",u.id),
   best:q("SELECT game,MAX(score) s FROM scores WHERE uid=? GROUP BY game",u.id)})});
-app.put("/api/me",need,(req,res)=>{const b=req.body,okA=/^(stickers|backgrounds)\/[\w.-]+$/;
+app.put("/api/me",need,(req,res)=>{const b=req.body&&typeof req.body==="object"?req.body:{},okA=/^(stickers|backgrounds)\/[a-zA-Z0-9_-]+\.(png|jpe?g|gif|webp)$/i;
  run("UPDATE users SET bio=?,avatar=?,bg=?,color=? WHERE id=?",clean(b.bio,300),okA.test(b.avatar)?b.avatar:req.me.avatar,okA.test(b.bg)||b.bg===""?b.bg:req.me.bg,/^#[0-9a-f]{6}$/i.test(b.color)?b.color:req.me.color,req.me.id);res.json({ok:1})});
 app.get("/api/posts",need,(req,res)=>res.json(q(`SELECT p.id,p.text,p.ts,u.name,u.avatar,(SELECT COUNT(*) FROM likes WHERE pid=p.id) likes,(SELECT COUNT(*) FROM likes WHERE pid=p.id AND uid=?) mine FROM posts p JOIN users u ON u.id=p.uid WHERE p.uid NOT IN(SELECT a FROM blocks WHERE b=?) ORDER BY p.id DESC LIMIT 40`,req.me.id,req.me.id).map(p=>({...p,comments:q("SELECT c.text,u.name FROM comments c JOIN users u ON u.id=c.uid WHERE pid=? ORDER BY c.id LIMIT 20",p.id)}))));
 app.post("/api/posts",need,(req,res)=>{const t=clean(req.body.text,500);if(!t)return res.status(400).json({error:"Write something first"});run("INSERT INTO posts(uid,text,ts) VALUES(?,?,?)",req.me.id,t,Date.now());res.json({ok:1})});
@@ -81,7 +83,7 @@ app.get("/api/gaming-profile/:name",need,(req,res)=>{const u=one("SELECT id,name
 app.get("/api/achievements",need,(req,res)=>res.json(ACHIEVEMENTS.map(([key,title,desc])=>({key,title,desc,earned:!!one("SELECT 1 FROM achievements WHERE uid=? AND key=?",req.me.id,key)}))));
 
 // ---- realtime ----
-function push(uid,o){for(const w of online.get(uid)||[])w.send(JSON.stringify(o))}
+function push(uid,o){for(const w of online.get(uid)||[])if(w.readyState===1)w.send(JSON.stringify(o))}
 const rooms=new Map(); // id -> {id,name,game,pub,host,players:Map(uid->{name,avatar,ready}),chat:[],state}
 const GAMES={jigsaw:"Jigsaw Puzzle",coloring:"Coloring Room",memory:"Memory Match",difference:"Find the Difference",quiz:"Quiz Room",crossword:"Crossword Puzzle"};
 const code=()=>crypto.randomBytes(3).toString("hex").toUpperCase();
@@ -101,7 +103,7 @@ wss.on("connection",(ws,req)=>{const origin=req.headers.origin;const expectedHos
   const r=rooms.get(ws.room);if(!r)return;
   if(m.t==="leave")return leave();
   if(m.t==="invite"){const u=one("SELECT id FROM users WHERE name=?",m.to);if(u)push(u.id,{t:"invite",from:me.name,room:r.id,name:r.name});return}
-  if(m.t==="ready"){r.players.get(me.id).ready=!!m.v;return cast(r,{t:"room",room:pub(r)})}
+  if(m.t==="ready"){const pl=r.players.get(me.id);if(pl){pl.ready=!!m.v;cast(r,{t:"room",room:pub(r)})}return}
   if(m.t==="chat"){const c={name:me.name,text:clean(m.text,200)};if(!c.text)return;r.chat.push(c);r.chat=r.chat.slice(-50);return cast(r,{t:"chat",...c})}
   if(m.t==="start"&&r.host===me.id){
    const n=Math.max(2,Math.min(10,+m.cols||4)),rows=Math.max(2,Math.min(10,+m.rows||3)),t0=Date.now();
