@@ -1,0 +1,137 @@
+// HWM phases 2-5: social platform, six game modes, multiplayer, achievements and hardening
+const express=require("express"),fs=require("fs"),path=require("path"),crypto=require("crypto"),http=require("http");
+const {DatabaseSync}=require("node:sqlite"),{WebSocketServer}=require("ws");
+const dbPath=process.env.DATABASE_PATH||path.join(__dirname,"hwm.db");
+fs.mkdirSync(path.dirname(dbPath),{recursive:true});
+const db=new DatabaseSync(dbPath);
+db.exec("PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000;");
+db.exec(`CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY,name TEXT UNIQUE COLLATE NOCASE,salt TEXT,hash TEXT,avatar TEXT DEFAULT 'stickers/melody.png',bio TEXT DEFAULT '',bg TEXT DEFAULT '',color TEXT DEFAULT '#f4679f',seen INTEGER DEFAULT 0);
+CREATE TABLE IF NOT EXISTS sess(token TEXT PRIMARY KEY,uid INTEGER);
+CREATE TABLE IF NOT EXISTS posts(id INTEGER PRIMARY KEY,uid INTEGER,text TEXT,ts INTEGER);
+CREATE TABLE IF NOT EXISTS likes(pid INTEGER,uid INTEGER,PRIMARY KEY(pid,uid));
+CREATE TABLE IF NOT EXISTS comments(id INTEGER PRIMARY KEY,pid INTEGER,uid INTEGER,text TEXT,ts INTEGER);
+CREATE TABLE IF NOT EXISTS friends(a INTEGER,b INTEGER,status TEXT,PRIMARY KEY(a,b));
+CREATE TABLE IF NOT EXISTS guest(id INTEGER PRIMARY KEY,to_uid INTEGER,from_uid INTEGER,text TEXT,ts INTEGER);
+CREATE TABLE IF NOT EXISTS msgs(id INTEGER PRIMARY KEY,a INTEGER,b INTEGER,text TEXT,ts INTEGER,read INTEGER DEFAULT 0);
+CREATE TABLE IF NOT EXISTS blocks(a INTEGER,b INTEGER,PRIMARY KEY(a,b));
+CREATE TABLE IF NOT EXISTS reports(id INTEGER PRIMARY KEY,uid INTEGER,target TEXT,reason TEXT,ts INTEGER);
+CREATE TABLE IF NOT EXISTS scores(uid INTEGER,game TEXT,score INTEGER,ts INTEGER);
+CREATE TABLE IF NOT EXISTS achievements(uid INTEGER,key TEXT,earned INTEGER,PRIMARY KEY(uid,key));
+CREATE TABLE IF NOT EXISTS game_events(id INTEGER PRIMARY KEY,uid INTEGER,game TEXT,action TEXT,ts INTEGER);
+CREATE INDEX IF NOT EXISTS idx_posts_ts ON posts(ts DESC);
+CREATE INDEX IF NOT EXISTS idx_messages_pair ON msgs(a,b,id);
+CREATE INDEX IF NOT EXISTS idx_guestbook_user ON guest(to_uid,id);
+CREATE INDEX IF NOT EXISTS idx_scores_user ON scores(uid,game,score);`);
+const q=(s,...a)=>db.prepare(s).all(...a),one=(s,...a)=>db.prepare(s).get(...a),run=(s,...a)=>db.prepare(s).run(...a);
+const app=express(),srv=http.createServer(app);
+app.set("trust proxy",1);
+app.disable("x-powered-by");
+app.use((req,res,next)=>{res.setHeader("X-Content-Type-Options","nosniff");res.setHeader("Referrer-Policy","strict-origin-when-cross-origin");res.setHeader("X-Frame-Options","SAMEORIGIN");res.setHeader("Permissions-Policy","camera=(), microphone=(), geolocation=()");if(req.path.startsWith("/api/"))res.setHeader("Cache-Control","no-store");next()});
+app.use(express.json({limit:"100kb"}));
+app.get("/health",(_req,res)=>res.json({ok:true,service:"here-we-meet"}));
+app.use(express.static(path.join(__dirname,"public"),{maxAge:"1h"}));
+const hash=(p,s)=>crypto.scryptSync(p,s,32).toString("hex");
+const ck=h=>Object.fromEntries((h||"").split(/;\s*/).filter(Boolean).map(c=>c.split("=")));
+const who=req=>{const t=ck(req.headers.cookie).t;const r=t&&one("SELECT uid FROM sess WHERE token=?",t);return r&&one("SELECT id,name,avatar,bio,bg,color FROM users WHERE id=?",r.uid)};
+const need=(req,res,next)=>{req.me=who(req);req.me?next():res.status(401).json({error:"Please log in"})};
+const hits={};const limit=(req,res,next)=>{const k=req.ip,n=Date.now();hits[k]=(hits[k]||[]).filter(t=>n-t<60000);if(hits[k].length>=10)return res.status(429).json({error:"Too many tries, wait a minute"});hits[k].push(n);next()};
+const clean=(s,n)=>String(s||"").trim().slice(0,n);
+function login(res,uid){const t=crypto.randomBytes(24).toString("hex");run("INSERT INTO sess VALUES(?,?)",t,uid);res.setHeader("Set-Cookie",`t=${t}; HttpOnly; SameSite=Lax; Path=/; Max-Age=2592000${process.env.NODE_ENV==="production"?"; Secure":""}`)}
+app.post("/api/register",limit,(req,res)=>{const n=clean(req.body.name,16),p=String(req.body.pass||"");
+ if(!/^[\w-]{3,16}$/.test(n))return res.status(400).json({error:"Name: 3-16 letters, numbers, _ or -"});
+ if(p.length<6)return res.status(400).json({error:"Password needs 6+ characters"});
+ if(one("SELECT 1 FROM users WHERE name=?",n))return res.status(409).json({error:"That name is taken"});
+ const s=crypto.randomBytes(16).toString("hex"),r=run("INSERT INTO users(name,salt,hash) VALUES(?,?,?)",n,s,hash(p,s));login(res,Number(r.lastInsertRowid));res.json({ok:1})});
+app.post("/api/login",limit,(req,res)=>{const u=one("SELECT * FROM users WHERE name=?",clean(req.body.name,16));
+ if(!u||!crypto.timingSafeEqual(Buffer.from(u.hash),Buffer.from(hash(String(req.body.pass||""),u.salt))))return res.status(401).json({error:"Wrong name or password"});login(res,u.id);res.json({ok:1})});
+app.post("/api/logout",(req,res)=>{const t=ck(req.headers.cookie).t;if(t)run("DELETE FROM sess WHERE token=?",t);res.setHeader("Set-Cookie","t=; Max-Age=0; Path=/");res.json({ok:1})});
+app.get("/api/me",(req,res)=>res.json({me:who(req)}));
+const online=new Map(); // uid -> Set(ws)
+const isOn=id=>online.has(id);
+app.get("/api/users",need,(req,res)=>res.json(q("SELECT id,name,avatar FROM users WHERE id!=? AND id NOT IN(SELECT a FROM blocks WHERE b=?) ORDER BY id DESC LIMIT 60",req.me.id,req.me.id).map(u=>({...u,online:isOn(u.id)}))));
+app.get("/api/user/:name",need,(req,res)=>{const u=one("SELECT id,name,avatar,bio,bg,color FROM users WHERE name=?",req.params.name);if(!u)return res.status(404).json({error:"No such user"});
+ if(one("SELECT 1 FROM blocks WHERE a=? AND b=?",u.id,req.me.id))return res.status(403).json({error:"This page is not available"});
+ const f=one("SELECT status,a FROM friends WHERE (a=? AND b=?) OR (a=? AND b=?)",req.me.id,u.id,u.id,req.me.id);
+ res.json({...u,online:isOn(u.id),friend:f?(f.status==="ok"?"friends":f.a===req.me.id?"sent":"received"):"none",
+  guestbook:q("SELECT g.id,g.text,g.ts,u.name,u.avatar FROM guest g JOIN users u ON u.id=g.from_uid WHERE g.to_uid=? ORDER BY g.id DESC LIMIT 30",u.id),
+  best:q("SELECT game,MAX(score) s FROM scores WHERE uid=? GROUP BY game",u.id)})});
+app.put("/api/me",need,(req,res)=>{const b=req.body,okA=/^(stickers|backgrounds)\/[\w.-]+$/;
+ run("UPDATE users SET bio=?,avatar=?,bg=?,color=? WHERE id=?",clean(b.bio,300),okA.test(b.avatar)?b.avatar:req.me.avatar,okA.test(b.bg)||b.bg===""?b.bg:req.me.bg,/^#[0-9a-f]{6}$/i.test(b.color)?b.color:req.me.color,req.me.id);res.json({ok:1})});
+app.get("/api/posts",need,(req,res)=>res.json(q(`SELECT p.id,p.text,p.ts,u.name,u.avatar,(SELECT COUNT(*) FROM likes WHERE pid=p.id) likes,(SELECT COUNT(*) FROM likes WHERE pid=p.id AND uid=?) mine FROM posts p JOIN users u ON u.id=p.uid WHERE p.uid NOT IN(SELECT a FROM blocks WHERE b=?) ORDER BY p.id DESC LIMIT 40`,req.me.id,req.me.id).map(p=>({...p,comments:q("SELECT c.text,u.name FROM comments c JOIN users u ON u.id=c.uid WHERE pid=? ORDER BY c.id LIMIT 20",p.id)}))));
+app.post("/api/posts",need,(req,res)=>{const t=clean(req.body.text,500);if(!t)return res.status(400).json({error:"Write something first"});run("INSERT INTO posts(uid,text,ts) VALUES(?,?,?)",req.me.id,t,Date.now());res.json({ok:1})});
+app.post("/api/posts/:id/like",need,(req,res)=>{const id=+req.params.id;one("SELECT 1 FROM likes WHERE pid=? AND uid=?",id,req.me.id)?run("DELETE FROM likes WHERE pid=? AND uid=?",id,req.me.id):run("INSERT INTO likes VALUES(?,?)",id,req.me.id);res.json({ok:1})});
+app.post("/api/posts/:id/comment",need,(req,res)=>{const t=clean(req.body.text,300);if(!t)return res.status(400).json({error:"Empty comment"});run("INSERT INTO comments(pid,uid,text,ts) VALUES(?,?,?,?)",+req.params.id,req.me.id,t,Date.now());res.json({ok:1})});
+app.post("/api/guestbook/:name",need,(req,res)=>{const u=one("SELECT id FROM users WHERE name=?",req.params.name),t=clean(req.body.text,200);if(!u||!t)return res.status(400).json({error:"Cannot sign"});
+ if(one("SELECT 1 FROM blocks WHERE a=? AND b=?",u.id,req.me.id))return res.status(403).json({error:"Blocked"});run("INSERT INTO guest(to_uid,from_uid,text,ts) VALUES(?,?,?,?)",u.id,req.me.id,t,Date.now());res.json({ok:1})});
+app.get("/api/friends",need,(req,res)=>{const m=req.me.id,r=q("SELECT u.id,u.name,u.avatar,f.status,f.a FROM friends f JOIN users u ON u.id=(CASE WHEN f.a=? THEN f.b ELSE f.a END) WHERE f.a=? OR f.b=?",m,m,m);
+ res.json({friends:r.filter(x=>x.status==="ok").map(x=>({id:x.id,name:x.name,avatar:x.avatar,online:isOn(x.id)})),requests:r.filter(x=>x.status==="wait"&&x.a!==m).map(x=>({id:x.id,name:x.name,avatar:x.avatar}))})});
+app.post("/api/friends/:name",need,(req,res)=>{const u=one("SELECT id FROM users WHERE name=?",req.params.name);if(!u||u.id===req.me.id)return res.status(400).json({error:"Cannot add"});
+ const inc=one("SELECT 1 FROM friends WHERE a=? AND b=? AND status='wait'",u.id,req.me.id);
+ if(inc)run("UPDATE friends SET status='ok' WHERE a=? AND b=?",u.id,req.me.id);else run("INSERT OR IGNORE INTO friends VALUES(?,?,'wait')",req.me.id,u.id);
+ push(u.id,{t:"note",text:req.me.name+(inc?" accepted your friend request":" sent you a friend request")});res.json({ok:1})});
+app.post("/api/block/:name",need,(req,res)=>{const u=one("SELECT id FROM users WHERE name=?",req.params.name);if(u){run("INSERT OR IGNORE INTO blocks VALUES(?,?)",req.me.id,u.id);run("DELETE FROM friends WHERE (a=? AND b=?) OR (a=? AND b=?)",req.me.id,u.id,u.id,req.me.id)}res.json({ok:1})});
+app.post("/api/report",need,(req,res)=>{run("INSERT INTO reports(uid,target,reason,ts) VALUES(?,?,?,?)",req.me.id,clean(req.body.target,60),clean(req.body.reason,300),Date.now());res.json({ok:1})});
+app.get("/api/messages/:name",need,(req,res)=>{const u=one("SELECT id FROM users WHERE name=?",req.params.name);if(!u)return res.json([]);run("UPDATE msgs SET read=1 WHERE a=? AND b=?",u.id,req.me.id);
+ res.json(q("SELECT a=? mine,text,ts FROM msgs WHERE (a=? AND b=?) OR (a=? AND b=?) ORDER BY id DESC LIMIT 60",req.me.id,req.me.id,u.id,u.id,req.me.id).reverse())});
+app.get("/api/inbox",need,(req,res)=>res.json(q("SELECT u.name,u.avatar,COUNT(*) unread FROM msgs m JOIN users u ON u.id=m.a WHERE m.b=? AND m.read=0 GROUP BY u.id",req.me.id)));
+// ---- gaming profiles, achievements and score history ----
+const ACHIEVEMENTS=[["first-room","Room host","Create your first game room."],["first-win","First victory","Finish a game."],["puzzle-fan","Puzzle fan","Finish 3 games."],["social-player","Social player","Play a game with another person."]];
+function award(uid,key){run("INSERT OR IGNORE INTO achievements(uid,key,earned) VALUES(?,?,?)",uid,key,Date.now())}
+app.get("/api/gaming-profile/:name",need,(req,res)=>{const u=one("SELECT id,name,avatar FROM users WHERE name=?",req.params.name);if(!u)return res.status(404).json({error:"No such player"});const scores=q("SELECT game,MAX(score) best,COUNT(*) played FROM scores WHERE uid=? GROUP BY game ORDER BY played DESC",u.id);const recent=q("SELECT game,score,ts FROM scores WHERE uid=? ORDER BY ts DESC LIMIT 12",u.id);const achievements=q("SELECT key,earned FROM achievements WHERE uid=? ORDER BY earned DESC",u.id);res.json({user:u,scores,recent,achievements,allAchievements:ACHIEVEMENTS.map(([key,title,desc])=>({key,title,desc,earned:achievements.some(a=>a.key===key)}))})});
+app.get("/api/achievements",need,(req,res)=>res.json(ACHIEVEMENTS.map(([key,title,desc])=>({key,title,desc,earned:!!one("SELECT 1 FROM achievements WHERE uid=? AND key=?",req.me.id,key)}))));
+
+// ---- realtime ----
+function push(uid,o){for(const w of online.get(uid)||[])w.send(JSON.stringify(o))}
+const rooms=new Map(); // id -> {id,name,game,pub,host,players:Map(uid->{name,avatar,ready}),chat:[],state}
+const GAMES={jigsaw:"Jigsaw Puzzle",coloring:"Coloring Room",memory:"Memory Match",difference:"Find the Difference",quiz:"Quiz Room",crossword:"Crossword Puzzle"};
+const code=()=>crypto.randomBytes(3).toString("hex").toUpperCase();
+const pub=r=>({id:r.id,name:r.name,game:r.game,pub:r.pub,host:r.host,started:!!r.state,players:[...r.players].map(([id,p])=>({id,...p,online:true}))});
+const cast=(r,o,but)=>{for(const id of r.players.keys())if(id!==but)push(id,o)};
+function finishGame(r,game,scores){for(const [id,p] of r.players){const score=Number(scores[p.name]||scores[id]||0);run("INSERT INTO scores VALUES(?,?,?,?)",id,game,score,Date.now());award(id,"first-win");if(r.players.size>1)award(id,"social-player");if(one("SELECT COUNT(*) n FROM scores WHERE uid=?",id).n>=3)award(id,"puzzle-fan");}}
+app.get("/api/rooms",need,(req,res)=>res.json([...rooms.values()].filter(r=>r.pub).map(pub)));
+const wss=new WebSocketServer({server:srv,path:"/ws",maxPayload:20000});
+const hb=setInterval(()=>{for(const w of wss.clients){if(!w.isAlive){w.terminate();continue}w.isAlive=false;w.ping()}},30000).unref();
+wss.on("connection",(ws,req)=>{const origin=req.headers.origin;const expectedHost=(req.headers["x-forwarded-host"]||req.headers.host||"").split(",")[0].trim();if(origin){try{if(new URL(origin).host!==expectedHost)return ws.close(1008,"Origin not allowed")}catch{return ws.close(1008,"Bad origin")}}const me=who(req);if(!me)return ws.close(1008,"Please log in");ws.me=me;ws.isAlive=true;ws.on("pong",()=>{ws.isAlive=true});(online.get(me.id)||online.set(me.id,new Set()).get(me.id)).add(ws);
+ const leave=()=>{const r=rooms.get(ws.room);if(!r)return;r.players.delete(me.id);ws.room=null;if(!r.players.size)rooms.delete(r.id);else{if(r.host===me.id)r.host=[...r.players.keys()][0];cast(r,{t:"room",room:pub(r)})}};
+ ws.on("message",raw=>{let m;try{m=JSON.parse(raw)}catch{return}
+  if(m.t==="dm"){const u=one("SELECT id FROM users WHERE name=?",m.to),tx=clean(m.text,500);if(!u||!tx||one("SELECT 1 FROM blocks WHERE a=? AND b=?",u.id,me.id))return;run("INSERT INTO msgs(a,b,text,ts) VALUES(?,?,?,?)",me.id,u.id,tx,Date.now());push(u.id,{t:"dm",from:me.name,text:tx,ts:Date.now()});ws.send(JSON.stringify({t:"dm",from:m.to,mine:1,text:tx,ts:Date.now()}));return}
+  if(m.t==="create"){if(!GAMES[m.game])return;leave();const r={id:code(),name:clean(m.name,24)||me.name+"'s room",game:m.game,pub:!!m.pub,host:me.id,players:new Map(),chat:[],state:null};rooms.set(r.id,r);award(me.id,"first-room");m={t:"join",id:r.id}}
+  if(m.t==="join"){const r=rooms.get(String(m.id||"").toUpperCase());if(!r)return ws.send(JSON.stringify({t:"err",text:"Room not found"}));if(r.players.size>=8&&!r.players.has(me.id))return ws.send(JSON.stringify({t:"err",text:"Room is full"}));
+   if(ws.room!==r.id)leave();r.players.set(me.id,{name:me.name,avatar:me.avatar,ready:false});ws.room=r.id;cast(r,{t:"room",room:pub(r)});ws.send(JSON.stringify({t:"joined",room:pub(r),chat:r.chat,state:r.state}));return}
+  const r=rooms.get(ws.room);if(!r)return;
+  if(m.t==="leave")return leave();
+  if(m.t==="invite"){const u=one("SELECT id FROM users WHERE name=?",m.to);if(u)push(u.id,{t:"invite",from:me.name,room:r.id,name:r.name});return}
+  if(m.t==="ready"){r.players.get(me.id).ready=!!m.v;return cast(r,{t:"room",room:pub(r)})}
+  if(m.t==="chat"){const c={name:me.name,text:clean(m.text,200)};if(!c.text)return;r.chat.push(c);r.chat=r.chat.slice(-50);return cast(r,{t:"chat",...c})}
+  if(m.t==="start"&&r.host===me.id){
+   const n=Math.max(2,Math.min(10,+m.cols||4)),rows=Math.max(2,Math.min(10,+m.rows||3)),t0=Date.now();
+   const img=/^(jigsaw|games|coloring|spot-difference)\/[\w.-]+$/.test(m.img)?m.img:"jigsaw/rilakkuma.jpg";
+   if(r.game==="jigsaw")r.state={img,cols:n,rows,t0,pieces:Array.from({length:n*rows},()=>({x:Math.random(),y:Math.random(),done:0,by:null}))};
+   else if(r.game==="coloring")r.state={img:/^coloring\/[\w.-]+$/.test(m.img)?m.img:"coloring/picnic.jpg",t0,strokes:[]};
+   else if(r.game==="memory")r.state={t0,matched:[],cards:Array.from({length:16},(_,i)=>({pair:Math.floor(i/2),face:0,by:null})).sort(()=>Math.random()-.5),scores:{}};
+   else if(r.game==="difference"){const spotImg=/^spot-difference\/(camera|school|windmill)\.jpg$/.test(m.img)?m.img:"spot-difference/camera.jpg";r.state={t0,img:spotImg,diffImg:spotImg.replace(".jpg","-changed.png"),found:[],spots:[[.18,.22],[.42,.38],[.72,.2],[.31,.72],[.81,.75]],scores:{}};}
+   else if(r.game==="quiz")r.state={t0,round:0,scores:{},questions:[{q:"Which language runs in a web browser?",a:["Python","JavaScript","C","SQL"],correct:1},{q:"What does HTML describe?",a:["Page structure","Database queries","Image editing","Network routing"],correct:0},{q:"Which one is a CSS property?",a:["SELECT","margin","print()","commit"],correct:1},{q:"What does HTTP stand for?",a:["Hypertext Transfer Protocol","High Text Transfer Program","Home Tool Transfer Process","Host Terminal Text Protocol"],correct:0}]};
+   else if(r.game==="crossword")r.state={t0,grid:["...","..#","..."],answers:[{clue:"Across 1: A feline pet",row:0,col:0,dir:"across",length:3},{clue:"Across 4: A small rodent",row:2,col:0,dir:"across",length:3},{clue:"Down 1: A vehicle",row:0,col:0,dir:"down",length:3},{clue:"Down 2: A tiny insect",row:0,col:1,dir:"down",length:3}],solved:[],scores:{}};
+   award(me.id,"first-room");cast(r,{t:"start",state:r.state});ws.send(JSON.stringify({t:"start",state:r.state}));return;
+  }
+  if(!r.state)return;
+  if(m.t==="game-action"){
+   const st=r.state;let accepted=false,payload={};
+   if(r.game==="memory"&&m.action==="flip"){const i=+m.index,c=st.cards[i];if(c&&!c.face&&!st.matched.includes(c.pair)){const up=st.cards.filter(x=>x.face&&!st.matched.includes(x.pair));if(up.length>=2)return;c.face=1;c.by=me.name;const now=st.cards.filter(x=>x.face&&!st.matched.includes(x.pair));if(now.length===2){if(now[0].pair===now[1].pair){st.matched.push(c.pair);st.scores[me.name]=(st.scores[me.name]||0)+10;}else{setTimeout(()=>{now.forEach(x=>x.face=0);cast(r,{t:"game-update",state:st,action:"hide"});},1000);}}accepted=true;payload={index:i,card:c};if(st.matched.length===8)finishGame(r,"memory",st.scores);}}
+   if(r.game==="difference"&&m.action==="spot"){const i=+m.index;if(st.spots[i]&&!st.found.includes(i)){st.found.push(i);st.scores[me.name]=(st.scores[me.name]||0)+1;accepted=true;payload={index:i,found:st.found,scores:st.scores};if(st.found.length===st.spots.length)finishGame(r,"difference",st.scores);}}
+   if(r.game==="quiz"&&m.action==="answer"){const qi=st.questions[st.round];if(qi&&Number.isInteger(+m.answer)&&!st.answered){st.answered=1;if(+m.answer===qi.correct)st.scores[me.name]=(st.scores[me.name]||0)+10;accepted=true;payload={scores:st.scores};setTimeout(()=>{if(rooms.get(r.id)!==r)return;st.round++;if(st.round>=st.questions.length){finishGame(r,"quiz",st.scores);st.round=st.questions.length;st.finished=1;st.answered=1;}else st.answered=0;cast(r,{t:"game-update",state:st,action:"next"});},1800);}}
+   if(r.game==="crossword"&&m.action==="word"){const i=+m.index,a=st.answers[i],words=["CAT","RAT","CAR","ANT"];if(a&&!st.solved.includes(i)&&String(m.value||"").trim().toUpperCase()===words[i]){st.solved.push(i);st.scores[me.name]=(st.scores[me.name]||0)+a.length*5;accepted=true;payload={solved:st.solved,scores:st.scores};if(st.solved.length===st.answers.length)finishGame(r,"crossword",st.scores);}}
+   if(accepted){run("INSERT INTO game_events(uid,game,action,ts) VALUES(?,?,?,?)",me.id,r.game,m.action,Date.now());cast(r,{t:"game-update",state:st,...payload},null);ws.send(JSON.stringify({t:"game-update",state:st,...payload}));}return;
+  }
+  if(m.t==="move"&&r.game==="jigsaw"){const p=r.state.pieces[m.i];if(!p||p.done)return;p.x=Math.min(1,Math.max(0,+m.x||0));p.y=Math.min(1,Math.max(0,+m.y||0));
+   if(m.drop){const cx=(m.i%r.state.cols+.5)/r.state.cols,cy=(Math.floor(m.i/r.state.cols)+.5)/r.state.rows;if(Math.hypot(p.x-cx,p.y-cy)<.04){p.x=cx;p.y=cy;p.done=1;p.by=me.name}}
+   const all=r.state.pieces.every(x=>x.done);cast(r,{t:"move",i:m.i,x:p.x,y:p.y,done:p.done,by:p.by,win:all},null);ws.send(JSON.stringify({t:"move",i:m.i,x:p.x,y:p.y,done:p.done,by:p.by,win:all}));
+   if(all){const score=Math.max(10,Math.round(10000/((Date.now()-r.state.t0)/1000)));const sc={};for(const [,pl] of r.players)sc[pl.name]=score;finishGame(r,"jigsaw",sc)}return}
+  if(m.t==="stroke"&&r.game==="coloring"){const s={n:me.name,c:/^#[0-9a-f]{6}$/i.test(m.c)?m.c:"#000000",w:Math.min(40,+m.w||6),p:(m.p||[]).slice(0,200).map(Number)};r.state.strokes.push(s);return cast(r,{t:"stroke",s},me.id)}
+ });
+ ws.on("close",()=>{leave();const s=online.get(me.id);if(s){s.delete(ws);if(!s.size)online.delete(me.id)}})});
+const port=Number(process.env.PORT)||3000;
+const host=process.env.IP||process.env.HOST;
+const onReady=()=>console.log("Here We Meet is open on "+(host?host+":":"port ")+port);
+if(host)srv.listen(port,host,onReady);else srv.listen(port,onReady);
+for(const sig of ["SIGINT","SIGTERM"])process.on(sig,()=>{clearInterval(hb);srv.close(()=>{db.close();process.exit(0)});setTimeout(()=>process.exit(1),10000).unref()});

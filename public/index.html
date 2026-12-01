@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Here We Meet — a little place where we meet, play &amp; make memories</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Mochiy+Pop+One&family=Zen+Maru+Gothic:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--dot:#b9e6f1;--sky:#d9f3f9;--paper:#fffdf7;--ink:#6b3f5e;--pink:#ff8fbf;--pinkl:#fcd5e3;--lav:#e3d6f8;--mint:#cdf0df;--yel:#fdf1b3;--line:#f08db5;--link:#d2478b;--gloss:#ffffffaa;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--dot:#3d3b82;--sky:#2b2960;--paper:#2a2349;--ink:#f7dcee;--pinkl:#5b3463;--lav:#43397f;--mint:#2e5a58;--yel:#5a4f2b;--line:#c46b9d;--link:#ff9fcf;--gloss:#ffffff33}}
+:root[data-theme="dark"]{--dot:#3d3b82;--sky:#2b2960;--paper:#2a2349;--ink:#f7dcee;--pinkl:#5b3463;--lav:#43397f;--mint:#2e5a58;--yel:#5a4f2b;--line:#c46b9d;--link:#ff9fcf;--gloss:#ffffff33}
+*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;color:var(--ink);font:15px/1.6 "Zen Maru Gothic","Hiragino Maru Gothic ProN","Yu Gothic",system-ui,sans-serif;background:var(--sky) radial-gradient(var(--dot) 27%,transparent 29%) 0 0/24px 24px}
+a{color:var(--link)}img{max-width:100%;display:block}
+.page{max-width:1000px;margin:0 auto;background:var(--paper);border-inline:4px solid #f4679f;box-shadow:0 0 0 4px #fff}
+.lace{height:14px;background:radial-gradient(circle at 7px 0,transparent 6px,var(--pinkl) 7px) 0 0/14px 14px}
+.head{position:relative;display:flex;align-items:center;gap:16px;min-height:150px;padding:14px 20px;overflow:hidden;background:linear-gradient(#ffd3e8,#fff3c4)}
+.head::after{content:"";position:absolute;inset:0 0 0 38%;background:url(assets/web/backgrounds/sanrio-pink.jpg) center/cover;-webkit-mask:linear-gradient(90deg,transparent,#000 40%);mask:linear-gradient(90deg,transparent,#000 40%);opacity:.9}
+.logo{position:relative;z-index:1;margin:0;font:400 clamp(34px,7vw,58px)/1 "Mochiy Pop One","Zen Maru Gothic",sans-serif;letter-spacing:1px;-webkit-text-stroke:5px #fff;paint-order:stroke fill;text-shadow:3px 3px 0 #ffb3d4}
+.logo i{font-style:normal}.logo i:nth-child(4n+1){color:#ff6fae}.logo i:nth-child(4n+2){color:#5cc3e8}.logo i:nth-child(4n+3){color:#b394ee}.logo i:nth-child(4n){color:#ffb347}
+.tag{position:relative;z-index:1;margin:6px 0 0;color:#8a4f78;font-weight:700}
+.head .sticker{position:relative;z-index:1;margin-left:auto;width:120px}
+.tabs{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 18px;margin:0;padding:10px 12px;list-style:none;border-bottom:2px dashed var(--line);background:repeating-linear-gradient(90deg,var(--yel) 0 14px,var(--paper) 14px 28px)}
+.tabs a{display:inline-block;padding:2px 6px;text-decoration:none;font:400 17px "Mochiy Pop One","Zen Maru Gothic",sans-serif;color:#3ea7cf;text-shadow:1px 1px 0 #fff}
+.tabs a[aria-current]{background:#f4679f;color:#fff;text-shadow:none}
+.cols{display:grid;grid-template-columns:200px 1fr 210px;gap:14px;padding:14px}
+.box{margin:0 0 14px;border:2px solid var(--line);border-radius:0;overflow:hidden;background:var(--paper)}
+.box h2{margin:0;padding:3px 10px;font:400 15px "Mochiy Pop One","Zen Maru Gothic",sans-serif;color:#fff;background:repeating-linear-gradient(90deg,#f4679f 0 10px,#f9a0c3 10px 20px);text-shadow:1px 1px 0 #c23f78}
+.box.blue h2{background:repeating-linear-gradient(90deg,#6cc8c4 0 10px,#9adbd8 10px 20px);text-shadow:1px 1px 0 #3c9894}
+.box.lav h2{background:repeating-linear-gradient(90deg,#b79af0 0 10px,#d3c0f7 10px 20px);text-shadow:1px 1px 0 #7d5ec4}
+.in{padding:10px}.in p{margin:0 0 8px}.note{font-size:12px;opacity:.75}
+.chip{display:inline-block;padding:0 7px;border-radius:0;background:var(--lav);font-size:11px;font-weight:700}
+.gingham{background:repeating-linear-gradient(0deg,#ffffff66 0 8px,transparent 8px 16px),repeating-linear-gradient(90deg,#ffffff66 0 8px,transparent 8px 16px),var(--pinkl)}
+.avatar{width:120px;margin:0 auto 8px;padding:8px;border:2px solid var(--line);border-radius:0}
+.hello{display:flex;gap:14px;align-items:center}.hello img{width:130px;flex:none}
+.hello .wc{width:210px;margin-bottom:6px}
+.bulletin{margin-top:10px;padding:8px 10px;border:2px dashed #ffa94d}
+.news{overflow:hidden;white-space:nowrap;border-block:2px dotted var(--line);background:var(--yel);padding:3px 0}
+.news span{display:inline-block;padding-left:100%;animation:run 26s linear infinite}
+@keyframes run{to{transform:translateX(-100%)}}
+.plaza{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding:10px}
+.game{position:relative;display:block;aspect-ratio:1;border:3px solid #fff;border-radius:0;overflow:hidden;box-shadow:0 0 0 2px var(--line);text-decoration:none;color:#fff}
+.game img{width:100%;height:100%;object-fit:cover}
+.game b{position:absolute;inset:auto 0 0;padding:14px 6px 4px;text-align:center;font:400 13px "Mochiy Pop One",sans-serif;text-shadow:0 0 4px #b23c77,1px 1px 0 #b23c77;background:linear-gradient(transparent,#ff5fa588)}
+.feed{margin:0;padding:0;list-style:none}.feed li{display:flex;gap:10px;align-items:center;padding:7px 10px;border-top:1px dotted var(--line)}.feed li:first-child{border:0}.feed img{width:44px;height:44px;object-fit:contain;flex:none}
+.people{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:10px;text-align:center;font-size:13px}
+.people div{padding:6px;border-radius:0;background:var(--lav)}.people img{height:64px;margin:0 auto 2px;object-fit:contain}
+.list{margin:0;padding:6px 10px;list-style:none}.list li{padding:3px 0;border-bottom:1px dotted var(--line)}.list li:last-child{border:0}
+.dot{display:inline-block;width:9px;height:9px;margin-right:6px;border-radius:0;background:#46d38a;box-shadow:0 0 0 2px var(--mint)}
+.cal{width:100%;border-collapse:collapse;text-align:center;font-size:12px}.cal th{background:var(--mint)}.cal td{padding:2px}.cal .today{background:var(--pink);color:#fff;border-radius:0}
+.menu a{display:block;padding:4px 10px;border-bottom:1px solid var(--pinkl);text-decoration:none;background:linear-gradient(#fffaf0,#fde9c9)}
+.menu a{border-left:6px solid var(--pink)}
+.soon{display:none}#view h2.t{margin:0}#view .in{padding:12px}#view input,#view textarea,#view select,#view button{font:inherit;border:2px solid var(--line);border-radius:0;padding:4px 8px;background:#fff;color:#4b2a40}#view button,.btn{cursor:pointer;background:#f4679f;color:#fff;border-color:#c23f78;box-shadow:inset 0 -3px 0 #c23f78}#view button.alt{background:#6cc8c4;border-color:#3c9894;box-shadow:inset 0 -3px 0 #3c9894}#view button.sm{padding:1px 6px;font-size:12px}#view .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0}#view .card{border:2px solid var(--line);padding:8px;margin:8px 0;background:var(--paper)}#view .err{color:#c0204f;font-weight:700}#view img.av{width:48px;height:48px;object-fit:contain;border:2px solid var(--line);background:#fff;flex:none}#board{position:relative;margin:8px auto;border:3px solid #f4679f;background:#fff;touch-action:none;overflow:hidden}.pc{position:absolute;cursor:grab;box-shadow:0 0 0 1px #0004}.pc.d{cursor:default;box-shadow:none}.thumbs{display:flex;flex-wrap:wrap;gap:6px}.thumbs img{width:72px;height:72px;object-fit:cover;border:3px solid #fff;box-shadow:0 0 0 2px var(--line);cursor:pointer}.thumbs img.sel{box-shadow:0 0 0 3px #f4679f}
+body[data-view="soon"] .home{display:none}body[data-view="soon"] .soon{display:block}
+footer{padding:14px;text-align:center;font-size:12px;border-top:2px dashed var(--line);background:var(--pinkl)}
+:focus-visible{outline:3px solid #4bb8e0;outline-offset:2px}
+@media (max-width:860px){.cols{grid-template-columns:1fr}.head .sticker{display:none}.plaza{grid-template-columns:repeat(2,1fr)}.people{grid-template-columns:repeat(2,1fr)}.hello{flex-direction:column;text-align:center}}
+@media (prefers-reduced-motion:reduce){.news span{animation:none;padding-left:0;white-space:normal}}
+#view button:disabled{opacity:.55;cursor:not-allowed;filter:grayscale(.35)}
+#view table td{min-width:34px}
+#memory-board button{min-width:0;min-height:64px;font-size:22px}
+#diff button{padding:0;box-shadow:0 0 0 2px #fff8}
+@media(max-width:520px){.page{width:100%;padding:0 6px}.head{padding:12px 8px}.logo{font-size:clamp(26px,8vw,42px)}.tabs{gap:3px;flex-wrap:wrap}.tabs a{padding:5px 7px;font-size:12px}.plaza{grid-template-columns:repeat(2,minmax(0,1fr))}#view .row input,#view .row select{max-width:100%;min-width:0}#view .card{overflow-wrap:anywhere}}
+</style>
+</head>
+<body data-view="home">
+<div class="page">
+<div class="lace"></div>
+<header class="head">
+  <div><h1 class="logo" aria-label="Here We Meet"><i>H</i><i>e</i><i>r</i><i>e</i> <i>W</i><i>e</i> <i>M</i><i>e</i><i>e</i><i>t</i></h1>
+  <p class="tag">A little place where we meet, play &amp; make memories.</p></div>
+  <img class="sticker" src="assets/web/stickers/kitty-car.png" alt="">
+</header>
+<ul class="tabs" id="tabs"></ul>
+
+<main class="cols">
+ <aside>
+  <section class="box"><h2>My corner</h2><div class="in gingham" style="text-align:center">
+    <img class="avatar" src="assets/web/stickers/melody.png" alt="Sample avatar" style="background:var(--paper)">
+    <p style="margin:0"><b>Welcome, visitor!</b></p><p class="note" style="margin:0">Your own page opens with accounts in Phase 2.</p></div></section>
+  <section class="box blue"><h2>Calendar</h2><div class="in"><table class="cal" id="cal"></table></div></section>
+  <section class="box lav"><h2>Online friends</h2><ul class="list home">
+    <li><span class="dot"></span>Strawberry Kitty</li><li><span class="dot"></span>Keroppi</li><li><span class="dot"></span>Tuxedosam</li></ul>
+    <p class="note in" style="margin:0">Sample names — real presence arrives with friends and sockets.</p></section>
+  <img src="assets/web/backgrounds/balloons.gif" alt="Pink pixel balloons" style="margin:0 auto;width:150px">
+ </aside>
+
+ <section>
+  <div class="home">
+   <section class="box"><h2>Welcome!</h2><div class="in hello">
+     <div><img class="wc" src="assets/web/backgrounds/welcome.gif" alt="Welcome"><p>This is a tiny internet town from 2005 that never closed. Decorate your page, visit your friends and solve puzzles together in the Game Plaza.</p></div>
+     <img src="assets/web/stickers/kitty-strawberry.png" alt=""></div>
+     <div class="news" aria-label="Announcements"><span>Accounts, friends, messages, the guestbook and the Game Plaza are open - jigsaw and coloring rooms are playable together</span></div></section>
+
+   <section class="box blue"><h2>Game Plaza — popular rooms</h2><div class="plaza">
+     <a class="game" href="#game-plaza"><img src="assets/web/games/apple.jpg" alt=""><b>Jigsaw</b></a>
+     <a class="game" href="#game-plaza"><img src="assets/web/games/space.jpg" alt=""><b>Crossword</b></a>
+     <a class="game" href="#game-plaza"><img src="assets/web/games/jelly.jpg" alt=""><b>Coloring Room</b></a>
+     <a class="game" href="#game-plaza"><img src="assets/web/games/rocket.jpg" alt=""><b>Memory Match</b></a>
+     <a class="game" href="#game-plaza"><img src="assets/web/games/plane.jpg" alt=""><b>Find the Difference</b></a>
+     <a class="game" href="#game-plaza"><img src="assets/web/games/poster.jpg" alt=""><b>Quiz Room</b></a></div>
+     <p class="note in" style="margin:0">Live room counts appear once the multiplayer server is running.</p></section>
+
+   <section class="box lav"><h2>Community activity</h2><ul class="feed">
+     <li><img src="assets/web/stickers/keroppi-party.png" alt=""><span><b>Keroppi</b> finished a 24-piece puzzle <span class="chip">sample</span></span></li>
+     <li><img src="assets/web/stickers/tuxedosam.png" alt=""><span><b>Tuxedosam</b> shared a coloring page <span class="chip">sample</span></span></li>
+     <li><img src="assets/web/stickers/melody.png" alt=""><span><b>My Melody</b> wrote a new diary entry <span class="chip">sample</span></span></li></ul></section>
+
+   <section class="box"><h2>Recently updated profiles</h2><div class="people">
+     <div><img src="assets/web/stickers/melody.png" alt="">Melody</div><div><img src="assets/web/stickers/keroppi.png" alt="">Keroppi</div>
+     <div><img src="assets/web/stickers/tuxedosam.png" alt="">Sam</div><div><img src="assets/web/stickers/kitty-strawberry.png" alt="">Kitty</div></div></section>
+
+   <section class="box"><h2>Featured users</h2><div class="in gingham"><div class="bulletin" style="background:var(--paper)">
+     <p style="margin:0"><b>Your page could be here.</b> Featured pages are picked from the most decorated corners of the town.</p></div></div></section>
+  </div>
+
+  <section class="soon box" id="soon" aria-live="polite"><div id="view"></div></section>
+ </section>
+
+ <aside>
+  <nav class="box menu" aria-label="Site menu"><h2>Sitely</h2><div id="menu"></div></nav>
+  <section class="box blue"><h2>Latest announcements</h2><ul class="list">
+    <li>Original sticker shelf: 7 characters</li><li>Coloring pages: 5 templates</li><li>Spot-the-difference: 3 pairs</li></ul></section>
+  <section class="box"><h2>Popular rooms</h2><ul class="list"><li>No rooms yet — be the first host.</li></ul></section>
+ </aside>
+</main>
+<footer>Here We Meet · community beta · make a page, meet friends & play together</footer>
+<div class="lace" style="transform:scaleY(-1)"></div>
+</div>
+
+<script>
+const S={home:["Home"],"my-space":["My Space",2,"Your personal homepage: avatar, bio, music, widgets and friends."],community:["Community",2,"Posts, comments, likes, following and discovering new people."],gallery:["Gallery",2,"Photo albums and shared artwork."],diary:["Diary",2,"Daily entries, public or private."],friends:["Friends",2,"Requests, friend list and online status."],messages:["Messages",2,"Private chats with unread badges."],guestbook:["Guestbook",2,"Leave notes on someone’s page."],"game-plaza":["Game Plaza",4,"Six playable games, shared rooms, achievements and player scores."],"gaming-profile":["Gaming Profile"],"achievements":["Achievements"],customize:["Customize",2,"Backgrounds, stickers, GIFs, colors and widget layout."]};
+const tabs=document.getElementById("tabs"),menu=document.getElementById("menu");
+for(const k in S){for(const [el,wrap] of [[tabs,"li"],[menu,""]]){const a=document.createElement("a");a.href="#"+k;a.textContent=S[k][0];a.dataset.k=k;if(wrap){const li=document.createElement("li");li.append(a);el.append(li)}else el.append(a)}}
+function route(){const k=(location.hash||"#home").slice(1),v=S[k.split("/")[0]]||S.home,key=S[k.split("/")[0]]?k.split("/")[0]:"home";
+ document.body.dataset.view=key==="home"?"home":"soon";
+ document.querySelectorAll("[data-k]").forEach(a=>a.toggleAttribute("aria-current",a.dataset.k===key&&a.closest("#tabs")));
+ if(key!=="home"&&window.show)show(key,k.split("/")[1])}
+addEventListener("hashchange",route);route();window.reroute=route;
+(function(){const d=new Date(),y=d.getFullYear(),m=d.getMonth(),first=new Date(y,m,1).getDay(),n=new Date(y,m+1,0).getDate();
+ let h="<tr><th colspan=7>"+d.toLocaleString("en",{month:"long"})+" "+y+"</th></tr><tr>"+"SMTWTFS".split("").map(x=>"<th>"+x+"</th>").join("")+"</tr><tr>"+"<td></td>".repeat(first);
+ for(let i=1;i<=n;i++){if((first+i-1)%7===0&&i>1)h+="</tr><tr>";h+=i===d.getDate()?'<td><span class="today">'+i+"</span></td>":"<td>"+i+"</td>"}
+ cal.innerHTML=h+"</tr>"})();
+</script>
+<script src="app.js"></script>
+</body>
+</html>

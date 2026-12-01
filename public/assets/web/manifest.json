@@ -1,0 +1,46 @@
+{
+ "stickers": [
+  "stickers/melody.png",
+  "stickers/tuxedosam.png",
+  "stickers/keroppi.png",
+  "stickers/kitty-strawberry.png",
+  "stickers/keroppi-party.png",
+  "stickers/kitty-car.png",
+  "stickers/keroppi-small.png"
+ ],
+ "games": [
+  "games/rocket.jpg",
+  "games/apple.jpg",
+  "games/space.jpg",
+  "games/poster.jpg",
+  "games/plane.jpg",
+  "games/jelly.jpg"
+ ],
+ "coloring": [
+  "coloring/frog-log.jpg",
+  "coloring/picnic.jpg",
+  "coloring/miffy.jpg",
+  "coloring/chibi.jpg",
+  "coloring/melody-berries.jpg"
+ ],
+ "spot-difference": [
+  "spot-difference/school.jpg",
+  "spot-difference/windmill.jpg",
+  "spot-difference/camera.jpg"
+ ],
+ "jigsaw": [
+  "jigsaw/rilakkuma.jpg",
+  "jigsaw/pochacco-kitty.jpg",
+  "jigsaw/cinnamoroll-grid-baked-in.jpg"
+ ],
+ "backgrounds": [
+  "backgrounds/balloons.gif",
+  "backgrounds/welcome.gif",
+  "backgrounds/kirby.jpg",
+  "backgrounds/blue-star.jpg",
+  "backgrounds/sanrio-pink.jpg",
+  "backgrounds/kitty-book.jpg",
+  "backgrounds/sparkle.jpg",
+  "backgrounds/stamp-banner.jpg"
+ ]
+}
