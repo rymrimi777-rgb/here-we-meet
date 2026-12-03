@@ -1,63 +1,73 @@
 # Here We Meet (HWM)
 
-A retro-kawaii social community with personal pages, friends, posts, messaging and shared game rooms.
+Retro-kawaii social community site and real-time multiplayer Game Plaza built with **Node 22+**, **Express**, built-in **`node:sqlite`**, and **WebSockets (`ws`)**, with a static mobile-first front-end in `public/`.
 
 ## Requirements
 
-- Node.js **22.5 or newer** (the server uses built-in `node:sqlite`).
-- A host that supports persistent Node processes and WebSockets.
-- Persistent disk storage for SQLite data.
+- **Node.js >= 22.5** (required for built-in `node:sqlite`)
+- npm
 
-## Run locally
+## Run Locally
 
 ```bash
 npm install
 npm start
 ```
 
-Open `http://localhost:3000`. The server uses `PORT` when supplied and stores its SQLite database in `hwm.db` by default.
+Open `http://localhost:3000`.
 
-To place the database on a persistent mounted volume, set `DATABASE_PATH`, for example:
+### Scripts
 
-```bash
-DATABASE_PATH=/var/data/hwm.db npm start
-```
+- `npm start` — start `server.js` (serves API, WebSocket `/ws`, `/uploads`, and `public/`)
+- `npm test` — run the full `node --test` integration & unit suite (`test/*.test.js`)
+- `npm run stickers` — process raw artwork from `assets-source/` and `public/assets/original/stikers/` into 256×256 transparent PNGs in `public/assets/stickers/`, `public/assets/web/stickers/`, and `public/assets/chess/pieces/`, and update `public/assets/web/manifest.json`
 
-## What's included
+## Features
 
-### Social platform
-- Account registration/login, hashed passwords and cookie sessions.
-- Custom profile avatar, bio, background and color.
-- Community posts, likes and comments.
-- Friend requests, blocking and reports.
-- Guestbooks and private real-time messages.
+### Social Platform & Customization
+- **Personal Profiles & Guestbook (`#my-space`, `#user/<name>`):** Each user's profile page adopts their saved theme colours and mode, bio, avatar, best game scores, and guestbook.
+- **Calm Blue & Per-User Themes (`public/theme.js`):** Default pastel Calm Blue CSS-variable palette (`--bg`, `--surface`, `--text`, `--accent`, `--accent-soft`, `--border`) with WCAG AA contrast checks, optional **Deep Navy** night mode, 9 preset palettes + custom accent colour picker, and pre-paint `window.__HWM_THEME__` injection (no flash).
+- **Real-Time Friends Panel & Online Presence:** Desktop sidebar and mobile slide-over drawer (`Friends`, `Req`, `Block` tabs, search filter, live WebSocket online indicator, quick Message / Profile / Room Invite buttons).
+- **Profile Photo Upload (`/api/me/avatar`):** Client-side 256×256 square cropper with zoom/pan preview; server validates PNG/JPG/WEBP magic bytes (max 2 MB), saves with a random filename under `UPLOADS_DIR`, deletes old uploaded photos when replaced, and shows avatars across posts, comments, friends, rooms, chat, and board tokens.
+- **Journal / Diary (`#diary`) & Gallery (`#gallery`):** Save daily entries with transparent PNG sticker attachments.
+- **Community & Direct Messages (`#community`, `#messages`):** Posts, likes, comments, real-time 1:1 DMs, and reporting/blocking.
 
-### Game Plaza
-- Public/private rooms, room codes, invites, player list, ready status and room chat.
-- Multiplayer Jigsaw Puzzle with 12, 24, 48 and 100 pieces.
-- Collaborative Coloring Room with shared strokes.
-- Memory Match, Find the Difference, Crossword mini-puzzle and Quiz Room.
-- Shared game-state updates, score history, gaming profiles and achievement badges.
+### Game Plaza (8 Real-Time Multiplayer Games)
+- **Chess Room (`chess`):** Server-authoritative 2-player chess (`chess.js`) supporting legal move validation, castling, en passant, promotion, check/checkmate/stalemate/repetition/insufficient material, resign, draw offer/accept/decline, colour-swap rematch, optional clocks (`Off`, `5m`, `10m`), read-only spectators, reconnect state restore, tap-to-move + drag UI, switchable **Pink** / **Classic** board skins, and **Kawaii Stickers** / **Classic** piece sets configured in `public/chess-pieces.config.js`.
+- **Kawaii Path (`path`):** 2–4 player original winding CSS/SVG dice race across **Sunny Park**, **Cozy Cafe**, **Strawberry House**, and **Dreamy Bus Stop**, featuring apple/star collectible tiles (`+pts`), `-pts`, `Extra roll`, `Skip turn`, `Rainbow` place swaps, `Disco Ball` (`+1` for everyone), `+5` first-to-finish bonus, highest-score winner, turn timer (`15s` / `25s` / `45s` with auto-roll), room chat, read-only spectators, and turn-rotating rematch.
+- **More Rooms:** Jigsaw Puzzle (`jigsaw`), Coloring Room (`coloring`), Memory Match (`memory`), Find the Difference (`difference`), Quiz Room (`quiz`), and Crossword Puzzle (`crossword`).
 
-### Phase 5 hardening
-- Responsive layout improvements and accessible focus/disabled states.
-- Security response headers, WebSocket same-origin validation and bounded request/message sizes.
-- Health endpoint at `/health`.
-- Graceful server shutdown and configurable SQLite database path.
+### Scoreboard & Achievements
+- Earned badges persist in SQLite (`achievements` table) and appear on `#achievements` and `#gaming-profile/<name>`:
+  - `first-room` — Room host
+  - `first-win` — First victory
+  - `puzzle-fan` — Puzzle fan (3+ finished games)
+  - `social-player` — Social player
+  - `chess-win` — Chess champion (Chess Room win)
+  - `path-win` — Kawaii traveler (Kawaii Path win)
 
-## Hosting checklist\n\nA `render.yaml` blueprint and `Dockerfile` are included as deployment starting points. A persistent disk is required for the SQLite database; check your host’s current pricing and disk availability before deploying.
+## Security & WebSocket Hardening
 
-1. Choose a Node host with Node 22.5+, WebSocket support and a persistent disk.
-2. Set the build/start command to `npm install` / `npm start`.
-3. Set `DATABASE_PATH` to a file inside the mounted persistent disk.
-4. Set `NODE_ENV=production` so session cookies use the `Secure` flag behind HTTPS.
-5. Use one running server instance for now: game rooms and WebSocket presence are held in memory, while accounts/posts/scores are stored in SQLite.
-6. After deployment, open `/health` and test registration, login, two-browser multiplayer, messaging and restart persistence.
+- **Passwords & Sessions:** Passwords hashed with per-user salt via `crypto.scryptSync`; session tokens stored as HMAC-SHA256 hashes in SQLite (`HttpOnly; SameSite=Lax; Path=/`, adding `Secure` when `NODE_ENV=production`).
+- **Parameterized Queries & Input Escaping:** All SQLite statements use prepared `?` placeholders; rendered user content is escaped client-side.
+- **Rate Limiting:** Auth endpoints (`POST /api/register`, `POST /api/login`) enforce per-IP rate limits (`429 Retry-After`).
+- **WebSocket Reliability & Origin Checks:** Validates `Origin` against `Host` / `X-Forwarded-Host` (normalized port stripping) and optional `ALLOWED_ORIGINS`; bounds payload size (`64 KB`); maintains a 15-second reconnect grace window and automatically rejoins rooms and restores room chat and active game state.
 
-## Important deployment notes
+## Hosting & Database Migrations
 
-- Do **not** deploy this as a static-only site (for example, a static Pages project). It needs the Node server and WebSockets.
-- Do **not** use an ephemeral filesystem for `hwm.db`; user accounts and community data would be lost when the host replaces the instance.
-- Live game rooms, online presence and active room state reset when the server restarts. Persisted user accounts, posts, messages, scores and achievements remain in SQLite.
-- For multiple server instances, a shared real-time service and shared database are required; this build is designed for a single instance.
-- Uploaded user photos and a full moderation dashboard are not implemented in this build. Existing original assets are preserved under `public/assets/original/`.
+### Environment Variables
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `PORT` | `3000` | HTTP/WebSocket listen port |
+| `IP` / `HOST` | unset (all interfaces) | Bind IP/host address (set as required by your host, e.g. Alwaysdata) |
+| `DATABASE_PATH` | `./hwm.db` | Persistent path for the SQLite database file |
+| `UPLOADS_DIR` | `<dirname(DATABASE_PATH)>/uploads` | Persistent directory for user-uploaded avatar photos |
+| `SESSION_SECRET` | unset (SHA-256 fallback) | Recommended random secret used for HMAC-hashing session tokens |
+| `ALLOWED_ORIGINS` | unset (same-host allowed) | Comma-separated list of allowed WebSocket origins behind reverse proxies or custom domains |
+| `NODE_ENV` | unset | Set to `production` behind HTTPS so session cookies include `Secure` |
+
+### Migrations
+All database schema updates run **non-destructively on startup** in `server.js`:
+- Legacy `users` rows are preserved while safely adding missing `theme_color`, `theme_mode`, and `theme_preset` columns (`ALTER TABLE users ADD COLUMN ...`).
+- New tables (such as `diary`) use `CREATE TABLE IF NOT EXISTS`.
+- Ensure the directory containing `DATABASE_PATH` and `UPLOADS_DIR` sits on persistent writable storage before deploying.
