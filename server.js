@@ -20,10 +20,12 @@ CREATE TABLE IF NOT EXISTS reports(id INTEGER PRIMARY KEY,uid INTEGER,target TEX
 CREATE TABLE IF NOT EXISTS scores(uid INTEGER,game TEXT,score INTEGER,ts INTEGER);
 CREATE TABLE IF NOT EXISTS achievements(uid INTEGER,key TEXT,earned INTEGER,PRIMARY KEY(uid,key));
 CREATE TABLE IF NOT EXISTS game_events(id INTEGER PRIMARY KEY,uid INTEGER,game TEXT,action TEXT,ts INTEGER);
+CREATE TABLE IF NOT EXISTS diary(id INTEGER PRIMARY KEY,uid INTEGER,text TEXT,sticker TEXT DEFAULT '',ts INTEGER);
 CREATE INDEX IF NOT EXISTS idx_posts_ts ON posts(ts DESC);
 CREATE INDEX IF NOT EXISTS idx_messages_pair ON msgs(a,b,id);
 CREATE INDEX IF NOT EXISTS idx_guestbook_user ON guest(to_uid,id);
-CREATE INDEX IF NOT EXISTS idx_scores_user ON scores(uid,game,score);`);
+CREATE INDEX IF NOT EXISTS idx_scores_user ON scores(uid,game,score);
+CREATE INDEX IF NOT EXISTS idx_diary_user ON diary(uid,id DESC);`);
 const q=(s,...a)=>db.prepare(s).all(...a),one=(s,...a)=>db.prepare(s).get(...a),run=(s,...a)=>db.prepare(s).run(...a);
 const userCols=new Set(q("PRAGMA table_info(users)").map(c=>c.name));
 if(!userCols.has("theme_color"))db.exec("ALTER TABLE users ADD COLUMN theme_color TEXT DEFAULT '#2d76a8'");
@@ -131,6 +133,9 @@ app.delete("/api/friends/:name",need,(req,res)=>{const u=one("SELECT id FROM use
 app.post("/api/block/:name",need,(req,res)=>{const u=one("SELECT id FROM users WHERE name=?",req.params.name);if(u){run("INSERT OR IGNORE INTO blocks VALUES(?,?)",req.me.id,u.id);run("DELETE FROM friends WHERE (a=? AND b=?) OR (a=? AND b=?)",req.me.id,u.id,u.id,req.me.id);push(u.id,{t:"friends-refresh"})}push(req.me.id,{t:"friends-refresh"});res.json({ok:1})});
 app.post("/api/unblock/:name",need,(req,res)=>{const u=one("SELECT id FROM users WHERE name=?",req.params.name);if(u)run("DELETE FROM blocks WHERE a=? AND b=?",req.me.id,u.id);push(req.me.id,{t:"friends-refresh"});res.json({ok:1})});
 app.post("/api/report",need,(req,res)=>{run("INSERT INTO reports(uid,target,reason,ts) VALUES(?,?,?,?)",req.me.id,clean(req.body.target,60),clean(req.body.reason,300),Date.now());res.json({ok:1})});
+app.get("/api/diary",need,(req,res)=>res.json(q("SELECT id,text,sticker,ts FROM diary WHERE uid=? ORDER BY id DESC LIMIT 50",req.me.id)));
+app.post("/api/diary",need,(req,res)=>{const b=req.body&&typeof req.body==="object"?req.body:{};const t=clean(b.text,500);if(!t)return res.status(400).json({error:"Write something in your journal first"});const okS=/^stickers\/[a-zA-Z0-9_-]+\.png$/i;const st=okS.test(b.sticker)?b.sticker:"";const r=run("INSERT INTO diary(uid,text,sticker,ts) VALUES(?,?,?,?)",req.me.id,t,st,Date.now());res.json({ok:1,id:Number(r.lastInsertRowid)})});
+app.delete("/api/diary/:id",need,(req,res)=>{run("DELETE FROM diary WHERE id=? AND uid=?",+req.params.id,req.me.id);res.json({ok:1})});
 app.get("/api/messages/:name",need,(req,res)=>{const u=one("SELECT id,avatar FROM users WHERE name=?",req.params.name);if(!u)return res.json([]);run("UPDATE msgs SET read=1 WHERE a=? AND b=?",u.id,req.me.id);
  res.json(q("SELECT a=? mine,text,ts FROM msgs WHERE (a=? AND b=?) OR (a=? AND b=?) ORDER BY id DESC LIMIT 60",req.me.id,req.me.id,u.id,u.id,req.me.id).reverse().map(m=>({...m,avatar:m.mine?req.me.avatar:u.avatar})))});
 app.get("/api/inbox",need,(req,res)=>res.json(q("SELECT u.name,u.avatar,COUNT(*) unread FROM msgs m JOIN users u ON u.id=m.a WHERE m.b=? AND m.read=0 GROUP BY u.id",req.me.id)));

@@ -2,10 +2,11 @@
   "name": "here-we-meet",
   "version": "0.2.0",
   "private": true,
-  "description": "Here We Meet (HWM) \u2014 retro kawaii social network",
+  "description": "Here We Meet (HWM) — retro kawaii social network",
   "scripts": {
     "start": "node server.js",
-    "test": "node --test test/*.test.js"
+    "test": "node --test test/*.test.js",
+    "stickers": "node scripts/make-stickers.js"
   },
   "dependencies": {
     "express": "^4.22.3",
@@ -13,5 +14,9 @@
   },
   "engines": {
     "node": ">=22.5"
+  },
+  "devDependencies": {
+    "jpeg-js": "^0.4.4",
+    "pngjs": "^7.0.0"
   }
 }
