@@ -21,6 +21,11 @@ a{color:var(--link)}img{max-width:100%;display:block}
 .logo{position:relative;z-index:1;margin:0;font:400 clamp(34px,7vw,58px)/1 "Mochiy Pop One","Zen Maru Gothic",sans-serif;letter-spacing:1px;-webkit-text-stroke:5px #fff;paint-order:stroke fill;text-shadow:3px 3px 0 #ffb3d4}
 .logo i{font-style:normal}.logo i:nth-child(4n+1){color:#ff6fae}.logo i:nth-child(4n+2){color:#5cc3e8}.logo i:nth-child(4n+3){color:#b394ee}.logo i:nth-child(4n){color:#ffb347}
 .tag{position:relative;z-index:1;margin:6px 0 0;color:#8a4f78;font-weight:700}
+.ws-pill{display:inline-flex;align-items:center;gap:6px;margin-top:6px;padding:2px 8px;border:2px solid var(--line);background:var(--paper);font-size:12px;font-weight:700;color:var(--ink);position:relative;z-index:1}
+.ws-pill::before{content:"";width:8px;height:8px;background:#46d38a}
+.ws-pill[data-state="connecting"]::before{background:#f59f00}
+.ws-pill[data-state="offline"]::before{background:#e0315c}
+.ws-pill[hidden]{display:none}
 .head .sticker{position:relative;z-index:1;margin-left:auto;width:120px}
 .tabs{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 18px;margin:0;padding:10px 12px;list-style:none;border-bottom:2px dashed var(--line);background:repeating-linear-gradient(90deg,var(--yel) 0 14px,var(--paper) 14px 28px)}
 .tabs a{display:inline-block;padding:2px 6px;text-decoration:none;font:400 17px "Mochiy Pop One","Zen Maru Gothic",sans-serif;color:#3ea7cf;text-shadow:1px 1px 0 #fff}
@@ -108,7 +113,8 @@ footer{padding:14px;text-align:center;font-size:12px;border-top:2px dashed var(-
 <div class="lace"></div>
 <header class="head">
   <div><h1 class="logo" aria-label="Here We Meet"><i>H</i><i>e</i><i>r</i><i>e</i> <i>W</i><i>e</i> <i>M</i><i>e</i><i>e</i><i>t</i></h1>
-  <p class="tag">A little place where we meet, play &amp; make memories.</p></div>
+  <p class="tag">A little place where we meet, play &amp; make memories.</p>
+  <span id="ws-status" class="ws-pill" aria-live="polite" hidden></span></div>
   <img class="sticker" src="assets/web/stickers/kitty-car.png" alt="">
 </header>
 <ul class="tabs" id="tabs"></ul>

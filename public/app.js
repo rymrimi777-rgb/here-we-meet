@@ -1,15 +1,19 @@
 // HWM browser client: social pages, real-time rooms and six playable game modes.
 const $=s=>document.querySelector(s),V=()=>$("#view"),A="assets/web/";
 const esc=s=>String(s).replace(/[&<>'"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-let me=null,ws=null,room=null,onMsg={};
+let me=null,ws=null,room=null,onMsg={},wsState="offline",wsRetry=1500,wsTimer=null;
+function setWsStatus(st){wsState=st;const label=st==="online"?"Connected":st==="connecting"?"Connecting...":"Offline — reconnecting...";const el=$("#ws-status");if(el){if(!me){el.hidden=true}else{el.hidden=false;el.dataset.state=st;el.textContent=label}}const rc=$("#room-conn");if(rc){rc.textContent=label;rc.dataset.state=st}const dc=$("#dm-conn");if(dc){dc.textContent=label;dc.dataset.state=st}}
 async function api(u,m="GET",b){try{const r=await fetch("/api/"+u,{method:m,headers:{"Content-Type":"application/json"},body:b?JSON.stringify(b):undefined});const j=await r.json();if(!r.ok)throw new Error(j.error||"Something went wrong");return j}catch(e){note(e.message,1);throw e}}
 function note(t,bad){let n=$("#toast");if(!n){n=document.createElement("div");n.id="toast";n.setAttribute("role","status");n.style.cssText="position:fixed;right:12px;bottom:12px;z-index:9;padding:8px 14px;border:2px solid #c23f78;background:#fff;color:#4b2a40;max-width:280px";document.body.append(n)}
  n.textContent=t;n.style.borderColor=bad?"#c0204f":"#3c9894";clearTimeout(n.t);n.t=setTimeout(()=>n.remove(),4000)}
-function connect(){if(ws||!me)return;ws=new WebSocket((location.protocol==="https:"?"wss://":"ws://")+location.host+"/ws");
- ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.t==="note")note(m.text);if(m.t==="invite"){note(m.from+" invites you to "+m.name+" (code "+m.room+")");}if(m.t==="err")note(m.text,1);if(m.t==="dm"&&!m.mine&&!onMsg.dm)note("New message from "+m.from);(onMsg[m.t]||(()=>{}))(m)};
- ws.onclose=()=>{ws=null;if(me)setTimeout(connect,2000)}}
-const send=o=>ws&&ws.readyState===1&&ws.send(JSON.stringify(o));
-async function who(){me=(await (await fetch("/api/me")).json()).me;connect();const c=$(".cal");return me}
+function connect(){if(!me){setWsStatus("offline");return}if(ws&&(ws.readyState===0||ws.readyState===1))return;clearTimeout(wsTimer);setWsStatus("connecting");
+ const sock=new WebSocket((location.protocol==="https:"?"wss://":"ws://")+location.host+"/ws");ws=sock;
+ sock.onopen=()=>{if(ws!==sock)return;wsRetry=1500;setWsStatus("online");if(room&&room.id)send({t:"join",id:room.id})};
+ sock.onmessage=e=>{const m=JSON.parse(e.data);if(m.t==="note")note(m.text);if(m.t==="invite"){note(m.from+" invites you to "+m.name+" (code "+m.room+")");}if(m.t==="err"){note(m.text,1);if(m.code==="NO_ROOM"&&room&&room.id){if(m.text==="Room not found"){room=null;gs=null;if(location.hash==="#game-plaza")plaza()}else send({t:"join",id:room.id})}}if(m.t==="dm"&&!m.mine&&!onMsg.dm)note("New message from "+m.from);(onMsg[m.t]||(()=>{}))(m)};
+ sock.onerror=()=>{if(ws===sock)setWsStatus("offline")};
+ sock.onclose=()=>{if(ws===sock)ws=null;if(me){setWsStatus("offline");clearTimeout(wsTimer);wsTimer=setTimeout(connect,wsRetry);wsRetry=Math.min(5000,Math.round(wsRetry*1.5))}}}
+function send(o){if(!ws||ws.readyState!==1){note("Not connected — reconnecting...",1);return false}try{ws.send(JSON.stringify(o));return true}catch{note("Failed to send message",1);return false}}
+async function who(){me=(await (await fetch("/api/me")).json()).me;if(me)connect();else setWsStatus("offline");const c=$(".cal");return me}
 function gate(){V().innerHTML=`<h2 class="t box">Come on in</h2><div class="in"><p>Log in or make a new page. Names are 3-16 letters, numbers, _ or -.</p><div class="row"><input id="gn" placeholder="Your name" autocomplete="username" maxlength="16"><input id="gp" type="password" placeholder="Password (6+)" autocomplete="current-password"></div><div class="row"><button id="gl">Log in</button><button class="alt" id="gr">Create my page</button></div><p class="err" id="ge"></p></div>`;
  for(const [id,u] of [["gl","login"],["gr","register"]])$("#"+id).onclick=async()=>{try{await api(u,"POST",{name:$("#gn").value,pass:$("#gp").value});await who();reroute()}catch(e){$("#ge").textContent=e.message}}}
 const hd=t=>`<h2 class="t" style="margin:0;padding:3px 10px;font:400 15px 'Mochiy Pop One',sans-serif;color:#fff;background:repeating-linear-gradient(90deg,#f4679f 0 10px,#f9a0c3 10px 20px)">${t}</h2>`;
@@ -36,8 +40,9 @@ async function friends(){const f=await api("friends");
 async function messages(to){const inbox=await api("inbox"),fr=(await api("friends")).friends;
  V().innerHTML=hd("Messages")+`<div class="in"><div class="row">${fr.map(f=>`<a href="#messages/${esc(f.name)}">${esc(f.name)}${inbox.find(i=>i.name===f.name)?" ("+inbox.find(i=>i.name===f.name).unread+" new)":""}</a>`).join(" | ")||"Add friends to chat."}</div><div id="ml"></div></div>`;
  if(!to)return;const hist=await api("messages/"+encodeURIComponent(to)),line=m=>`<div class="row" style="justify-content:${m.mine?"flex-end":"flex-start"}"><span class="card" style="margin:0">${esc(m.text)}</span></div>`;
- $("#ml").innerHTML=`<h3>${esc(to)}</h3><div id="mb" style="max-height:300px;overflow:auto">${hist.map(line).join("")}</div><div class="row"><input id="mt" maxlength="500" style="flex:1"><button id="ms">Send</button></div>`;
- const go=()=>{const t=$("#mt").value.trim();if(t){send({t:"dm",to,text:t});$("#mt").value=""}};$("#ms").onclick=go;$("#mt").onkeydown=e=>e.key==="Enter"&&go();
+ $("#ml").innerHTML=`<h3>${esc(to)} <small class="chip" id="dm-conn"></small></h3><div id="mb" style="max-height:300px;overflow:auto">${hist.map(line).join("")}</div><div class="row"><input id="mt" maxlength="500" style="flex:1"><button id="ms">Send</button></div>`;
+ setWsStatus(wsState);
+ const go=()=>{const t=$("#mt").value.trim();if(!t)return note("Write a message first",1);if(t.length>500)return note("Message is too long (max 500 characters)",1);if(send({t:"dm",to,text:t}))$("#mt").value=""};$("#ms").onclick=go;$("#mt").onkeydown=e=>e.key==="Enter"&&go();
  onMsg.dm=m=>{if(m.from===to||m.mine){$("#mb").insertAdjacentHTML("beforeend",line({mine:m.mine,text:m.text}));$("#mb").scrollTop=1e9}else note("New message from "+m.from)}}
 const MAN=fetch(A+"manifest.json").then(r=>r.json());
 async function customize(){const man=await MAN,u=me;
@@ -57,12 +62,14 @@ async function plaza(){const man=await MAN;if(room)return inRoom();
  onMsg.joined=m=>{room=m.room;chat=m.chat;if(m.state)gs=m.state;inRoom()};onMsg.invite=m=>note(m.from+" invites you: code "+m.room)}
 let chat=[],gs=null;
 function inRoom(){const man={};V().innerHTML=hd(esc(room.name)+" - code "+room.id)+`<div class="in"><div class="row" id="pl"></div><div class="row"><button id="rd" class="alt">Ready</button><button id="st">Start</button><button id="lv" class="sm">Leave</button><input id="inv" placeholder="Friend's name" style="width:120px"><button id="ib" class="sm">Invite</button></div><div id="gm"></div>
- <div class="card"><div id="cl" style="max-height:110px;overflow:auto"></div><div class="row"><input id="ct" maxlength="200" style="flex:1" placeholder="Room chat"><button id="cs" class="sm">Send</button></div></div></div>`;
- const pl=()=>{$("#pl").innerHTML=room.players.map(p=>`<span class="card row" style="margin:0"><img class="av" style="width:32px;height:32px" src="${A+esc(p.avatar)}" alt="">${esc(p.name)}${p.id===room.host?" (host)":""}${p.ready?" - ready":""}</span>`).join("")};pl();
- const cl=m=>{$("#cl").insertAdjacentHTML("beforeend",`<div><b>${esc(m.name)}</b> ${esc(m.text)}</div>`);$("#cl").scrollTop=1e9};chat.forEach(cl);
- onMsg={room:m=>{room=m.room;pl()},chat:cl,start:m=>{gs=m.state;begin()}, "game-update":m=>{gs=m.state;begin()},joined:()=>{},err:()=>{}};
- $("#rd").onclick=e=>{e.target.dataset.on=e.target.dataset.on?"":"1";send({t:"ready",v:!!e.target.dataset.on})};$("#lv").onclick=()=>{send({t:"leave"});room=null;gs=null;plaza()};
- $("#ib").onclick=()=>{send({t:"invite",to:$("#inv").value});note("Invite sent")};const sc=()=>{const t=$("#ct").value.trim();if(t){send({t:"chat",text:t});cl({name:me.name,text:t});$("#ct").value=""}};$("#cs").onclick=sc;$("#ct").onkeydown=e=>e.key==="Enter"&&sc();
+ <div class="card"><div class="row" style="margin:0 0 4px;justify-content:space-between"><b>Room chat</b><small class="chip" id="room-conn"></small></div><div id="cl" style="max-height:110px;overflow:auto"></div><div class="row"><input id="ct" maxlength="200" style="flex:1" placeholder="Room chat"><button id="cs" class="sm">Send</button></div></div></div>`;
+ setWsStatus(wsState);
+ const pl=()=>{$("#pl").innerHTML=room.players.map(p=>`<span class="card row" style="margin:0"><img class="av" style="width:32px;height:32px" src="${A+esc(p.avatar)}" alt="">${esc(p.name)}${p.id===room.host?" (host)":""}${p.ready?" - ready":""}${p.online===false?" (offline)":""}</span>`).join("")};pl();
+ const cl=m=>{$("#cl").insertAdjacentHTML("beforeend",`<div><b>${esc(m.name)}</b> ${esc(m.text)}</div>`);$("#cl").scrollTop=1e9};
+ const renderChat=()=>{$("#cl").innerHTML="";chat.forEach(cl)};renderChat();
+ onMsg={room:m=>{room=m.room;pl()},chat:m=>{chat.push(m);chat=chat.slice(-50);cl(m)},start:m=>{gs=m.state;begin()}, "game-update":m=>{gs=m.state;begin()},joined:m=>{const prevStarted=!!gs;room=m.room;chat=m.chat||[];gs=m.state||null;pl();renderChat();if(gs&&(!prevStarted||!$("#gm").children.length))begin()},err:()=>{}};
+ $("#rd").onclick=e=>{e.target.dataset.on=e.target.dataset.on?"":"1";send({t:"ready",v:!!e.target.dataset.on})};$("#lv").onclick=()=>{send({t:"leave"});room=null;gs=null;chat=[];plaza()};
+ $("#ib").onclick=()=>{if(send({t:"invite",to:$("#inv").value}))note("Invite sent")};const sc=()=>{const t=$("#ct").value.trim();if(!t)return note("Write a message first",1);if(t.length>200)return note("Message is too long (max 200 characters)",1);if(send({t:"chat",text:t}))$("#ct").value=""};$("#cs").onclick=sc;$("#ct").onkeydown=e=>e.key==="Enter"&&sc();
  MAN.then(man=>{const pick=room.game==="jigsaw"?[...man.jigsaw,...man.games]:room.game==="coloring"?man.coloring:room.game==="difference"?man["spot-difference"]:[];$("#gm").innerHTML=gs?"":(["memory","crossword","quiz"].includes(room.game)?`<div class="card">Ready to play <b>${esc(room.game)}</b>. The host can start the game.</div>`:`<div class="card"><b>Pick a picture</b><div class="thumbs" id="pk">${pick.map((p,i)=>`<img src="${A+p}" data-v="${p}" class="${i?"":"sel"}" alt="">`).join("")}</div>${room.game==="jigsaw"?`<div class="row">Pieces <select id="pz"><option value="4,3">12</option><option value="6,4">24</option><option value="8,6">48</option><option value="10,10">100</option></select></div>`:""}</div>`);let img=pick[0];
   if($("#pk"))$("#pk").onclick=e=>{if(e.target.dataset.v){img=e.target.dataset.v;[...$("#pk").children].forEach(c=>c.classList.toggle("sel",c===e.target))}};
   $("#st").onclick=()=>{if(room.host!==me.id)return note("Only the host can start",1);const [c,r]=($("#pz")?.value||"4,3").split(",").map(Number);send({t:"start",img,cols:c,rows:r})};if(gs)begin()})}
