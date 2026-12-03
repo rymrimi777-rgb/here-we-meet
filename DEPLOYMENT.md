@@ -13,7 +13,7 @@
 - Do **not** use an ephemeral filesystem for `hwm.db`; user accounts and community data would be lost when the host replaces the instance.
 - Live game rooms, online presence and active room state reset when the server restarts. Persisted user accounts, posts, messages, scores and achievements remain in SQLite.
 - For multiple server instances, a shared real-time service and shared database are required; this build is designed for a single instance.
-- Uploaded user photos and a full moderation dashboard are not implemented in this build. Existing original assets are preserved under `public/assets/original/`.
+- Profile photo uploads (`UPLOADS_DIR`, defaulting to `<dirname(DATABASE_PATH)>/uploads`) also require persistent storage so uploaded avatars survive restarts. Existing original assets are preserved under `public/assets/original/`.
 
 ## Alwaysdata setup
 

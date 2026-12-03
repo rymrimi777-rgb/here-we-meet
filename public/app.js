@@ -1,27 +1,85 @@
-// HWM browser client: social pages, real-time rooms and six playable game modes.
+// HWM browser client: social pages, real-time rooms, direct messages, and eight playable game modes.
 const $=s=>document.querySelector(s),V=()=>$("#view"),A="assets/web/";
 const esc=s=>String(s).replace(/[&<>'"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const eqName=(a,b)=>String(a||"").toLowerCase()===String(b||"").toLowerCase();
 const avSrc=a=>a&&a.startsWith("/")?a:A+(a||"stickers/melody.png");
 let me=null,ws=null,room=null,onMsg={},wsState="offline",wsRetry=1500,wsTimer=null;
 let fpData={friends:[],requests:[],blocked:[]},fpTab="friends",fpQuery="";
+let activeView="",activeArg="",liveRooms=[],roomsLoaded=false,roomsError="",selectedGame="chess";
+let chat=[],gs=null,dmQueue=[],pendingRoomCmd=null,activeDmPeer=null;
+let renderedDmIds=new Set(),renderedChatIds=new Set();
+const GAME_INFO={
+ chess:{title:"Chess Room",players:"2 players + spectators",img:"assets/chess/pieces/wK.png",bg:"#ffc4e1",desc:"Real-time 2-player chess with clocks, checkmate, castling, en passant, promotion, draw & rematch."},
+ path:{title:"Kawaii Path",players:"2–4 players + spectators",img:"assets/stickers/pompompurin.png",bg:"#fff4d6",desc:"4-zone dice race across Sunny Park, Cozy Cafe, Strawberry House & Bus Stop with apples, stars & turn timers."},
+ jigsaw:{title:"Jigsaw Puzzle",players:"1–8 players co-op",img:"assets/web/games/apple.jpg",desc:"Drag and snap puzzle pieces together on a shared board."},
+ coloring:{title:"Coloring Room",players:"1–8 players co-op",img:"assets/web/games/jelly.jpg",desc:"Draw together in real time on kawaii templates and download your creation."},
+ memory:{title:"Memory Match",players:"1–8 players",img:"assets/web/games/rocket.jpg",desc:"Flip cards together to find all 8 matching kawaii pairs."},
+ difference:{title:"Find the Difference",players:"1–8 players",img:"assets/web/games/plane.jpg",desc:"Compare two pictures side by side and spot all 5 hidden changes."},
+ crossword:{title:"Crossword Puzzle",players:"1–8 players",img:"assets/web/games/space.jpg",desc:"Solve intersecting clues together on a shared mini crossword grid."},
+ quiz:{title:"Quiz Room",players:"1–8 players",img:"assets/web/games/poster.jpg",desc:"Answer timed trivia rounds live and compete for the top score."}
+};
 function setWsStatus(st){wsState=st;const label=st==="online"?"Connected":st==="connecting"?"Connecting...":"Offline — reconnecting...";const el=$("#ws-status");if(el){if(!me){el.hidden=true}else{el.hidden=false;el.dataset.state=st;el.textContent=label}}const rc=$("#room-conn");if(rc){rc.textContent=label;rc.dataset.state=st}const dc=$("#dm-conn");if(dc){dc.textContent=label;dc.dataset.state=st}}
-async function api(u,m="GET",b){try{const r=await fetch("/api/"+u,{method:m,headers:{"Content-Type":"application/json"},body:b?JSON.stringify(b):undefined});const j=await r.json();if(!r.ok)throw new Error(j.error||"Something went wrong");return j}catch(e){note(e.message,1);throw e}}
-function note(t,bad){let n=$("#toast");if(!n){n=document.createElement("div");n.id="toast";n.setAttribute("role","status");n.style.cssText="position:fixed;right:12px;bottom:12px;z-index:9;padding:8px 14px;border:2px solid #c23f78;background:#fff;color:#4b2a40;max-width:280px";document.body.append(n)}
- n.textContent=t;n.style.borderColor=bad?"#c0204f":"#3c9894";clearTimeout(n.t);n.t=setTimeout(()=>n.remove(),4000)}
+async function api(u,m="GET",b){try{const r=await fetch("/api/"+u,{method:m,headers:{"Content-Type":"application/json"},body:b?JSON.stringify(b):undefined});const j=await r.json();if(!r.ok){if(r.status===401){me=null;if(ws){try{ws.close()}catch{}}gate()}throw new Error(j.error||"Something went wrong")}return j}catch(e){note(e.message,1);throw e}}
+function note(t,bad){let n=$("#toast");if(!n){n=document.createElement("div");n.id="toast";n.setAttribute("role","status");n.style.cssText="position:fixed;right:12px;bottom:12px;z-index:99;padding:8px 14px;border:2px solid #c23f78;background:#fff;color:#4b2a40;max-width:300px;box-shadow:0 3px 10px rgba(0,0,0,.15)";document.body.append(n)}
+ n.textContent=t;n.style.borderColor=bad?"#c0204f":"#3c9894";clearTimeout(n.t);n.t=setTimeout(()=>n.remove(),4500)}
+function flushQueues(sock){
+ if(pendingRoomCmd){const cmd=pendingRoomCmd;pendingRoomCmd=null;try{sock.send(JSON.stringify(cmd))}catch{}}
+ if(dmQueue.length){const q=dmQueue.splice(0);for(const item of q){try{sock.send(JSON.stringify(item))}catch{dmQueue.push(item);break}}}
+}
 function connect(){if(!me){setWsStatus("offline");return}if(ws&&(ws.readyState===0||ws.readyState===1))return;clearTimeout(wsTimer);setWsStatus("connecting");
  const sock=new WebSocket((location.protocol==="https:"?"wss://":"ws://")+location.host+"/ws");ws=sock;
- sock.onopen=()=>{if(ws!==sock)return;wsRetry=1500;setWsStatus("online");if(room&&room.id)send({t:"join",id:room.id})};
- sock.onmessage=e=>{const m=JSON.parse(e.data);if(m.t==="note")note(m.text);if(m.t==="invite"){note(m.from+" invites you to "+m.name+" (code "+m.room+")");}if(m.t==="err"){note(m.text,1);if(m.code==="NO_ROOM"&&room&&room.id){if(m.text==="Room not found"){room=null;gs=null;renderFriendsPanel();if(location.hash==="#game-plaza")plaza()}else send({t:"join",id:room.id})}}if(m.t==="dm"&&!m.mine&&!onMsg.dm)note("New message from "+m.from);if(m.t==="presence"){const f=fpData.friends.find(x=>x.id===m.uid);if(f){f.online=!!m.online;renderFriendsPanel()}}if(m.t==="friends-refresh")refreshFriendsPanel();(onMsg[m.t]||(()=>{}))(m)};
+ sock.onopen=()=>{if(ws!==sock)return;wsRetry=1500;setWsStatus("online");if(room&&room.id)sock.send(JSON.stringify({t:"join",id:room.id}));flushQueues(sock);if(activeView==="messages"&&activeArg)syncActiveDm(activeArg);if(activeView==="game-plaza"&&!room)loadPublicRooms()};
+ sock.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch{return}
+  if(m.t==="note")note(m.text);
+  if(m.t==="invite"){note(`${m.from} invites you to ${m.name} (code ${m.room})`)}
+  if(m.t==="presence"){const f=fpData.friends.find(x=>x.id===m.uid);if(f){f.online=!!m.online;renderFriendsPanel()}}
+  if(m.t==="friends-refresh")refreshFriendsPanel();
+  if(m.t==="rooms-update"){liveRooms=m.rooms||[];roomsLoaded=true;roomsError="";if(activeView==="game-plaza"&&!$("#inroom-wrap"))renderPublicRooms();refreshHomeRoomsList()}
+  if(m.t==="room"&&room&&m.room&&m.room.id===room.id){room=m.room}
+  if(m.t==="joined"){
+   room=m.room;chat=m.chat||[];gs=m.state||null;
+   renderFriendsPanel();
+   if(activeView==="game-plaza"){if($("#inroom-wrap")){syncInRoomView(true)}else{inRoom()}}
+  }
+  if(m.t==="chat"&&room){
+   if(m.id&&chat.some(c=>c.id===m.id))return;
+   chat.push(m);chat=chat.slice(-50);
+  }
+  if((m.t==="start"||m.t==="game-update")&&room){gs=m.state}
+  if(m.t==="dm"){
+   const peer=m.peer||m.from;
+   const inThisChat=activeView==="messages"&&activeArg&&eqName(peer,activeArg);
+   if(!m.mine&&!inThisChat)note("New message from "+m.from);
+   if(!m.mine&&inThisChat)send({t:"dm-read",peer});
+  }
+  if(m.t==="err"){
+   note(m.text,1);
+   if(m.cid){const qEl=$(`#mb [data-cid="${m.cid}"]`);if(qEl){const chip=qEl.querySelector(".chip");if(chip){chip.textContent="failed";chip.style.background="#ffe0e9";chip.style.color="#8c1133"}}}
+   if(m.code==="NO_ROOM"&&room&&room.id){
+    if(m.text==="Room not found"){room=null;gs=null;chat=[];renderFriendsPanel();if(activeView==="game-plaza")plaza(selectedGame)}
+    else if(ws&&ws.readyState===1)ws.send(JSON.stringify({t:"join",id:room.id}));
+   }
+  }
+  (onMsg[m.t]||(()=>{}))(m);
+ };
  sock.onerror=()=>{if(ws===sock)setWsStatus("offline")};
  sock.onclose=()=>{if(ws===sock)ws=null;if(me){setWsStatus("offline");clearTimeout(wsTimer);wsTimer=setTimeout(connect,wsRetry);wsRetry=Math.min(5000,Math.round(wsRetry*1.5))}}}
-function send(o){if(!ws||ws.readyState!==1){note("Not connected — reconnecting...",1);return false}try{ws.send(JSON.stringify(o));return true}catch{note("Failed to send message",1);return false}}
+function send(o){
+ if(!me){note("Please log in first",1);return false}
+ if(ws&&ws.readyState===1){try{ws.send(JSON.stringify(o));return true}catch{note("Failed to send message",1);return false}}
+ clearTimeout(wsTimer);wsRetry=1500;connect();
+ if(o.t==="dm"){dmQueue.push(o);note("Offline — message queued and will send automatically once connected",1);return true}
+ if((o.t==="create"||o.t==="join")&&ws&&ws.readyState===0){pendingRoomCmd=o;return true}
+ note("Not connected to server — reconnecting, please try again",1);return false
+}
 function applyViewerTheme(){
   const cfg=me?{preset:me.theme_preset||"calm-blue",color:me.theme_color||"#2d76a8",mode:me.theme_mode==="night"?"night":"day"}:HWMTheme.DEFAULT_THEME;
   HWMTheme.apply(cfg);
   if(me)HWMTheme.cacheTheme(cfg);
   const mc=$("#my-corner-body");
   if(mc){
-    mc.innerHTML=me?`<img class="avatar" src="${esc(avSrc(me.avatar))}" alt="" style="background:var(--surface)"><p style="margin:0"><b>${esc(me.name)}</b></p><p class="note" style="margin:4px 0 0"><a href="#customize">Theme &amp; Settings</a></p>`:`<img class="avatar" src="${A}stickers/melody.png" alt="" style="background:var(--surface)"><p style="margin:0"><b>Welcome, visitor!</b></p><p class="note" style="margin:0"><a href="#my-space">Log in or create a page</a></p>`;
+    mc.innerHTML=me?`<img class="avatar" src="${esc(avSrc(me.avatar))}" alt="" style="background:var(--surface)"><p style="margin:0"><b>${esc(me.name)}</b></p><p class="note" style="margin:4px 0"><a href="#customize">Theme &amp; Settings</a></p><button type="button" id="logout-btn" class="sm alt" style="margin-top:4px;padding:3px 10px;border:2px solid var(--border);background:var(--surface);color:var(--text);cursor:pointer;font:inherit;font-size:12px">Log out</button>`:`<img class="avatar" src="${A}stickers/melody.png" alt="" style="background:var(--surface)"><p style="margin:0"><b>Welcome, visitor!</b></p><p class="note" style="margin:0"><a href="#my-space">Log in or create a page</a></p>`;
+    $("#logout-btn")?.addEventListener("click",async()=>{try{await fetch("/api/logout",{method:"POST"})}catch{}me=null;room=null;gs=null;chat=[];dmQueue=[];pendingRoomCmd=null;if(ws){try{ws.close()}catch{}ws=null}setWsStatus("offline");applyViewerTheme();renderFriendsPanel();location.hash="#home";reroute()});
   }
 }
 function setDrawer(open){const p=$("#friends-panel"),b=$("#friends-backdrop"),t=$("#friends-toggle");if(!p||!b||!t)return;p.classList.toggle("open",!!open);b.hidden=!open;t.setAttribute("aria-expanded",String(!!open));if(open)$("#fp-search")?.focus()}
@@ -53,22 +111,27 @@ $("#friends-toggle")?.addEventListener("click",()=>setDrawer(true));
 $("#friends-close")?.addEventListener("click",()=>setDrawer(false));
 $("#friends-backdrop")?.addEventListener("click",()=>setDrawer(false));
 addEventListener("keydown",e=>{if(e.key==="Escape")setDrawer(false)});
+function refreshHomeRoomsList(){
+ const hr=$("#home-rooms");if(!hr||!me)return;
+ hr.innerHTML=liveRooms.length?liveRooms.slice(0,5).map(r=>`<li><a href="#game-plaza">${esc(r.name)} (${esc(GAME_INFO[r.game]?.title||r.game)} · ${r.players.length})</a></li>`).join(""):"<li>No open public rooms yet — <a href='#game-plaza'>host one</a>!</li>";
+}
 async function refreshHomeWidgets(){
   if(!me)return;
   try{
     const [rs,ps]=await Promise.all([fetch("/api/rooms").then(r=>r.ok?r.json():[]),fetch("/api/posts").then(r=>r.ok?r.json():[])]);
-    const hr=$("#home-rooms"),hf=$("#home-feed");
-    if(hr)hr.innerHTML=rs.length?rs.slice(0,5).map(r=>`<li><a href="#game-plaza">${esc(r.name)} (${esc(r.game)} · ${r.players.length})</a></li>`).join(""):"<li>No open public rooms yet — <a href='#game-plaza'>host one</a>!</li>";
+    liveRooms=rs;roomsLoaded=true;refreshHomeRoomsList();
+    const hf=$("#home-feed");
     if(hf)hf.innerHTML=ps.length?ps.slice(0,4).map(p=>`<li><img src="${esc(avSrc(p.avatar))}" alt=""><span><b>${esc(p.name)}</b>: ${esc(p.text.slice(0,90))}</span></li>`).join(""):`<li><img src="assets/stickers/melody.png" alt=""><span>No community posts yet — visit <a href="#community">Community</a> to post!</span></li>`;
   }catch{}
 }
 async function who(){me=(await (await fetch("/api/me")).json()).me;applyViewerTheme();if(me){connect();refreshFriendsPanel();refreshHomeWidgets()}else{setWsStatus("offline");renderFriendsPanel()}const c=$(".cal");return me}
 function gate(){V().innerHTML=`<h2 class="t box">Come on in</h2><div class="in"><p>Log in or make a new page. Names are 3-16 letters, numbers, _ or -.</p><div class="row"><input id="gn" placeholder="Your name" autocomplete="username" maxlength="16"><input id="gp" type="password" placeholder="Password (6+)" autocomplete="current-password"></div><div class="row"><button id="gl">Log in</button><button class="alt" id="gr">Create my page</button></div><p class="err" id="ge"></p></div>`;
+ $("#gp").onkeydown=e=>e.key==="Enter"&&$("#gl").click();
  for(const [id,u] of [["gl","login"],["gr","register"]])$("#"+id).onclick=async()=>{try{await api(u,"POST",{name:$("#gn").value,pass:$("#gp").value});await who();reroute()}catch(e){$("#ge").textContent=e.message}}}
 const hd=t=>`<h2 class="t box-hd">${t}</h2>`;
 const ago=t=>new Date(t).toLocaleString("en",{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"});
-async function show(k,arg){await who();onMsg={};if(!me){return gate()}
- const m={"my-space":()=>profile(me.name),user:()=>profile(arg),community,friends,messages:()=>messages(arg),guestbook:()=>profile(me.name),customize,"game-plaza":plaza,gallery,diary,"gaming-profile":()=>gamingProfile(arg||me.name),achievements}[k];(m||(()=>V().innerHTML="<div class='in'>Coming soon.</div>"))()}
+async function show(k,arg){activeView=k;activeArg=arg||"";if(k!=="messages")activeDmPeer=null;clearInterval(chessClockTick);clearInterval(pathClockTick);await who();onMsg={};if(!me){return gate()}
+ const m={"my-space":()=>profile(me.name),user:()=>profile(arg||me.name),community,friends,messages:()=>messages(arg),guestbook:()=>profile(me.name),customize,"game-plaza":()=>plaza(arg),gallery,diary,"gaming-profile":()=>gamingProfile(arg||me.name),achievements}[k];(m||(()=>V().innerHTML="<div class='in'>Page not found.</div>"))()}
 function ownerThemeStyle(u){const built=HWMTheme.build(u.theme_color||u.color||"#2d76a8",u.theme_mode||"day");return Object.entries(built.vars).map(([k,v])=>`${k}:${v}`).join(";")}
 async function profile(name){const u=await api("user/"+encodeURIComponent(name)),mine=u.id===me.id,tStyle=ownerThemeStyle(u);
  V().innerHTML=`<div style="${tStyle}">${hd(esc(u.name)+"'s page")}<div class="in profile-themed" style="${u.bg?`background:url(${A+esc(u.bg)}) center/cover`:""}"><div class="row card"><img class="av" src="${esc(avSrc(u.avatar))}" alt=""><div><b>${esc(u.name)}</b> <span class="chip">${u.online?"online":"offline"}</span><p style="margin:0">${esc(u.bio)||"No bio yet."}</p></div></div>
@@ -89,13 +152,80 @@ async function friends(){const f=await api("friends");fpData=f;renderFriendsPane
  V().querySelectorAll("[data-a]").forEach(b=>b.onclick=async()=>{await api("friends/"+encodeURIComponent(b.dataset.a),"POST");friends()});
  V().querySelectorAll("[data-d]").forEach(b=>b.onclick=async()=>{await api("friends/"+encodeURIComponent(b.dataset.d),"DELETE");friends()});
  V().querySelectorAll("[data-u]").forEach(b=>b.onclick=async()=>{await api("unblock/"+encodeURIComponent(b.dataset.u),"POST");friends()})}
-async function messages(to){const inbox=await api("inbox"),fr=(await api("friends")).friends;
- V().innerHTML=hd("Messages")+`<div class="in"><div class="row">${fr.map(f=>`<a href="#messages/${esc(f.name)}">${esc(f.name)}${inbox.find(i=>i.name===f.name)?" ("+inbox.find(i=>i.name===f.name).unread+" new)":""}</a>`).join(" | ")||"Add friends to chat."}</div><div id="ml"></div></div>`;
- if(!to)return;const hist=await api("messages/"+encodeURIComponent(to)),line=m=>`<div class="row" style="justify-content:${m.mine?"flex-end":"flex-start"}"><img class="av" style="width:28px;height:28px" src="${esc(avSrc(m.avatar||(m.mine?me.avatar:fr.find(x=>x.name===to)?.avatar)))}" alt=""><span class="card" style="margin:0">${esc(m.text)}</span></div>`;
- $("#ml").innerHTML=`<h3>${esc(to)} <small class="chip" id="dm-conn"></small></h3><div id="mb" style="max-height:300px;overflow:auto">${hist.map(line).join("")}</div><div class="row"><input id="mt" maxlength="500" style="flex:1"><button id="ms">Send</button></div>`;
+async function syncActiveDm(to){
+ if(!to||!$("#mb"))return;
+ try{
+  const r=await fetch("/api/messages/"+encodeURIComponent(to));
+  if(!r.ok)return;
+  const hist=await r.json();
+  for(const m of hist){
+   if(m.id&&renderedDmIds.has(m.id))continue;
+   if(m.id)renderedDmIds.add(m.id);
+   $("#mb")?.insertAdjacentHTML("beforeend",`<div class="row" data-mid="${m.id||""}" style="justify-content:${m.mine?"flex-end":"flex-start"}"><img class="av" style="width:28px;height:28px" src="${esc(avSrc(m.avatar||(m.mine?me.avatar:"")))}" alt=""><span class="card" style="margin:0">${esc(m.text)}</span></div>`);
+  }
+  if($("#mb"))$("#mb").scrollTop=1e9;
+ }catch{}
+}
+async function messages(to){
+ activeDmPeer=to||null;renderedDmIds=new Set();
+ const [inbox,frData]=await Promise.all([api("inbox"),api("friends")]);
+ const fr=frData.friends||[];
+ const buildTabs=(curInbox)=>{
+  const map=new Map();
+  for(const f of fr)map.set(f.name.toLowerCase(),{name:f.name,online:f.online,unread:0});
+  for(const i of curInbox){const k=i.name.toLowerCase(),cur=map.get(k)||{name:i.name,online:false,unread:0};cur.unread=i.unread;map.set(k,cur)}
+  if(to&&!map.has(to.toLowerCase()))map.set(to.toLowerCase(),{name:to,online:false,unread:0});
+  return [...map.values()].map(c=>`<a class="dm-pill${eqName(c.name,to)?" active":""}" href="#messages/${esc(c.name)}">${c.online?'<span class="fp-dot on" title="Online"></span>':""}${esc(c.name)}${c.unread&&!eqName(c.name,to)?`<span class="dm-badge">${c.unread} new</span>`:""}</a>`).join("")||"<span class='note'>No friends or conversations yet. Visit someone's profile and click Message!</span>";
+ };
+ V().innerHTML=hd("Messages")+`<div class="in"><div class="dm-tabs" id="dm-tabs">${buildTabs(inbox)}</div><div id="ml"></div></div>`;
+ onMsg.dm=async m=>{
+  const peer=m.peer||m.from;
+  if(to&&eqName(peer,to)&&$("#mb")){
+   if(m.cid)$(`#mb [data-cid="${m.cid}"]`)?.remove();
+   if(!m.id||!renderedDmIds.has(m.id)){
+    if(m.id)renderedDmIds.add(m.id);
+    const av=m.avatar||(m.mine?me.avatar:fr.find(x=>eqName(x.name,to))?.avatar);
+    $("#mb").insertAdjacentHTML("beforeend",`<div class="row" data-mid="${m.id||""}" style="justify-content:${m.mine?"flex-end":"flex-start"}"><img class="av" style="width:28px;height:28px" src="${esc(avSrc(av))}" alt=""><span class="card" style="margin:0">${esc(m.text)}</span></div>`);
+    $("#mb").scrollTop=1e9;
+   }
+  }else if(!m.mine){
+   try{const nextInbox=await fetch("/api/inbox").then(r=>r.ok?r.json():[]);if($("#dm-tabs"))$("#dm-tabs").innerHTML=buildTabs(nextInbox)}catch{}
+  }
+ };
+ if(!to){$("#ml").innerHTML=`<div class="card"><p class="note" style="margin:0">Pick a friend or conversation above to read history and chat in real time.</p></div>`;return}
+ let hist=[];
+ try{
+  const r=await fetch("/api/messages/"+encodeURIComponent(to));
+  const j=await r.json();
+  if(!r.ok)throw new Error(j.error||"Cannot open conversation");
+  hist=j;
+ }catch(e){
+  $("#ml").innerHTML=`<div class="card err">${esc(e.message)}</div>`;return;
+ }
+ hist.forEach(m=>m.id&&renderedDmIds.add(m.id));
+ const peerAv=fr.find(x=>eqName(x.name,to))?.avatar||hist.find(x=>!x.mine)?.avatar;
+ const line=m=>`<div class="row" data-mid="${m.id||""}" style="justify-content:${m.mine?"flex-end":"flex-start"}"><img class="av" style="width:28px;height:28px" src="${esc(avSrc(m.avatar||(m.mine?me.avatar:peerAv)))}" alt=""><span class="card" style="margin:0">${esc(m.text)}</span></div>`;
+ const pendingHtml=dmQueue.filter(q=>eqName(q.to,to)).map(q=>`<div class="row" data-cid="${esc(q.cid)}" style="justify-content:flex-end;opacity:.7"><img class="av" style="width:28px;height:28px" src="${esc(avSrc(me.avatar))}" alt=""><span class="card" style="margin:0">${esc(q.text)} <small class="chip">queued</small></span></div>`).join("");
+ $("#ml").innerHTML=`<h3>${esc(to)} <small class="chip" id="dm-conn"></small></h3><div id="mb" style="max-height:300px;overflow:auto">${hist.map(line).join("")||"<p class='note' style='padding:8px'>No messages yet. Say hello!</p>"}${pendingHtml}</div><div class="row"><input id="mt" maxlength="500" style="flex:1" placeholder="Write a message to ${esc(to)}..."><button type="button" id="ms">Send</button></div>`;
+ $("#mb").scrollTop=1e9;
  setWsStatus(wsState);
- const go=()=>{const t=$("#mt").value.trim();if(!t)return note("Write a message first",1);if(t.length>500)return note("Message is too long (max 500 characters)",1);if(send({t:"dm",to,text:t}))$("#mt").value=""};$("#ms").onclick=go;$("#mt").onkeydown=e=>e.key==="Enter"&&go();
- onMsg.dm=m=>{if(m.from===to||m.mine){$("#mb").insertAdjacentHTML("beforeend",line({mine:m.mine,avatar:m.avatar,text:m.text}));$("#mb").scrollTop=1e9}else note("New message from "+m.from)}}
+ if($("#dm-tabs")&&inbox.some(i=>eqName(i.name,to))){$("#dm-tabs").innerHTML=buildTabs(inbox.filter(i=>!eqName(i.name,to)))}
+ const go=()=>{
+  const inp=$("#mt"),t=inp.value.trim();
+  if(!t)return note("Write a message first",1);
+  if(t.length>500)return note("Message is too long (max 500 characters)",1);
+  const cid=String(Date.now())+Math.random().toString(16).slice(2,6);
+  const wasOpen=ws&&ws.readyState===1;
+  if(send({t:"dm",to,text:t,cid})){
+   inp.value="";
+   if(!wasOpen&&$("#mb")){
+    $("#mb").insertAdjacentHTML("beforeend",`<div class="row" data-cid="${esc(cid)}" style="justify-content:flex-end;opacity:.7"><img class="av" style="width:28px;height:28px" src="${esc(avSrc(me.avatar))}" alt=""><span class="card" style="margin:0">${esc(t)} <small class="chip">queued</small></span></div>`);
+    $("#mb").scrollTop=1e9;
+   }
+  }
+ };
+ $("#ms").onclick=go;$("#mt").onkeydown=e=>e.key==="Enter"&&go();
+}
 const MAN=fetch(A+"manifest.json").then(r=>r.json());
 async function customize(){const man=await MAN,u=me;
  let tc=HWMTheme.normHex(u.theme_color||u.color||"#2d76a8"),tm=u.theme_mode==="night"?"night":"day",tp=u.theme_preset||"calm-blue";
@@ -162,56 +292,164 @@ async function diary(){const [man,entries]=await Promise.all([MAN,api("diary")])
  $("#dj-add").onclick=async()=>{await api("diary","POST",{text:$("#dj-t").value,sticker:st});diary()};
  V().querySelectorAll("[data-del]").forEach(b=>b.onclick=async()=>{await api("diary/"+b.dataset.del,"DELETE");diary()})}
 // ---------- Game Plaza ----------
-async function plaza(){const man=await MAN;if(room)return inRoom();
- const rs=await api("rooms");V().innerHTML=hd("Game Plaza")+`<div class="in"><div class="card"><b>Create a room</b><div class="row"><input id="rn" maxlength="24" placeholder="Room name"><select id="rg"><option value="chess">Chess Room</option><option value="path">Kawaii Path</option><option value="jigsaw">Jigsaw Puzzle</option><option value="coloring">Coloring Room</option><option value="memory">Memory Match</option><option value="difference">Find the Difference</option><option value="crossword">Crossword Puzzle</option><option value="quiz">Quiz Room</option></select><label><input type="checkbox" id="rp" checked> Public</label><button id="rc">Create</button></div></div>
- <div class="card"><b>Join with a code</b><div class="row"><input id="jc" maxlength="6" placeholder="ABC123"><button id="jb" class="alt">Join</button></div></div>
- <b>Public rooms</b>${rs.map(r=>`<div class="card row"><b>${esc(r.name)}</b> <span class="chip">${esc(r.game)}</span> ${r.players.length} playing <button class="sm" data-j="${esc(r.id)}">Join</button></div>`).join("")||"<p>No public rooms. Make one!</p>"}</div>`;
- $("#rc").onclick=()=>send({t:"create",name:$("#rn").value,game:$("#rg").value,pub:$("#rp").checked});
- $("#jb").onclick=()=>send({t:"join",id:$("#jc").value});V().querySelectorAll("[data-j]").forEach(b=>b.onclick=()=>send({t:"join",id:b.dataset.j}));
- onMsg.joined=m=>{room=m.room;chat=m.chat;if(m.state)gs=m.state;renderFriendsPanel();inRoom()};onMsg.invite=m=>note(m.from+" invites you: code "+m.room)}
-let chat=[],gs=null;
-function inRoom(){const man={};V().innerHTML=hd(esc(room.name)+" - code "+room.id)+`<div class="in"><div class="row" id="pl"></div><div class="row"><button id="rd" class="alt">Ready</button><button id="st">Start</button><button id="lv" class="sm">Leave</button><input id="inv" placeholder="Friend's name" style="width:120px"><button id="ib" class="sm">Invite</button></div><div id="gm"></div>
- <div class="card"><div class="row" style="margin:0 0 4px;justify-content:space-between"><b>Room chat</b><small class="chip" id="room-conn"></small></div><div id="cl" style="max-height:110px;overflow:auto"></div><div class="row"><input id="ct" maxlength="200" style="flex:1" placeholder="Room chat"><button id="cs" class="sm">Send</button></div></div></div>`;
+function renderPublicRooms(){
+ const box=$("#pub-rooms");if(!box)return;
+ if(!roomsLoaded&&!roomsError){box.innerHTML=`<p class="note">Loading active public rooms...</p>`;return}
+ if(roomsError){box.innerHTML=`<div class="card err">${esc(roomsError)} <button type="button" class="sm" id="retry-rooms">Retry</button></div>`;$("#retry-rooms")?.addEventListener("click",loadPublicRooms);return}
+ if(!liveRooms.length){box.innerHTML=`<p class="note">No active public rooms right now — choose a game from the Game Catalog above to host one!</p>`;return}
+ box.innerHTML=`<div class="room-list">${liveRooms.map(r=>{
+  const gi=GAME_INFO[r.game]||{title:r.game};
+  const names=r.players.map(p=>p.name).slice(0,4).map(esc).join(", ")+(r.players.length>4?"…":"");
+  return `<div class="room-card"><div><b>${esc(r.name)}</b> <span class="chip">${esc(gi.title)}</span> <span class="chip">${r.started?"In progress":"Waiting"}</span><div class="note">${r.players.length} playing${names?` (${names})`:""}</div></div><button type="button" class="sm" data-j="${esc(r.id)}">Join Room</button></div>`;
+ }).join("")}</div>`;
+ box.querySelectorAll("[data-j]").forEach(b=>b.onclick=()=>send({t:"join",id:b.dataset.j}));
+}
+async function loadPublicRooms(){
+ roomsError="";if(!roomsLoaded)renderPublicRooms();
+ try{
+  const res=await fetch("/api/rooms");
+  if(!res.ok)throw new Error("Could not load active rooms");
+  liveRooms=await res.json();roomsLoaded=true;renderPublicRooms();refreshHomeRoomsList();
+ }catch(e){
+  roomsError=e.message||"Failed to load public rooms";renderPublicRooms();
+ }
+}
+async function plaza(arg){
+ if(arg&&GAME_INFO[arg])selectedGame=arg;
+ if(room&&(!arg||arg===room.game)){
+  if(ws&&ws.readyState===1)send({t:"join",id:room.id});
+  return inRoom();
+ }
+ V().innerHTML=hd("Game Plaza")+`<div class="in">
+  ${room?`<div class="card row" style="justify-content:space-between"><span>Currently in room <b>${esc(room.name)}</b> (${esc(GAME_INFO[room.game]?.title||room.game)})</span><span class="row" style="margin:0"><button type="button" class="sm" id="ret-room">Return to Room</button><button type="button" class="sm alt" id="lv-cur">Leave Room</button></span></div>`:""}
+  <div><b>Game Catalog</b> <span class="note">Click any game to launch a new room</span>
+   <div class="catalog" id="cat-grid">${Object.entries(GAME_INFO).map(([id,g])=>`<button type="button" class="cat-card${selectedGame===id?" sel":""}" data-game="${id}" aria-pressed="${selectedGame===id}"><img src="${esc(g.img)}" alt="" style="${g.bg?`object-fit:contain;padding:8px;background:${g.bg}`:""}"><b>${esc(g.title)}</b><small>${esc(g.players)}</small></button>`).join("")}</div>
+  </div>
+  <div class="card" id="launch-box"></div>
+  <div class="card"><b>Join Private Room by Code</b><div class="row"><input id="jc" maxlength="6" placeholder="Room code (e.g. ABC123)"><button type="button" id="jb" class="alt">Join with Code</button></div></div>
+  <div class="card"><div class="row" style="margin:0 0 6px;justify-content:space-between"><b>Active Public Rooms</b><button type="button" class="sm alt" id="ref-rooms">Refresh</button></div><div id="pub-rooms"></div></div>
+ </div>`;
+ const renderLaunch=()=>{
+  const g=GAME_INFO[selectedGame]||GAME_INFO.chess;
+  $("#launch-box").innerHTML=`<div class="row" style="margin:0 0 6px;justify-content:space-between"><b>Host ${esc(g.title)}</b><span class="chip">${esc(g.players)}</span></div><p class="note" style="margin:0 0 8px">${esc(g.desc)}</p><div class="row"><input id="rn" maxlength="24" placeholder="${esc(me.name+"'s "+g.title)}" style="flex:1"><label><input type="checkbox" id="rp" checked> Public room</label><button type="button" id="rc">Create ${esc(g.title)}</button></div>`;
+  const goCreate=()=>send({t:"create",name:$("#rn").value,game:selectedGame,pub:$("#rp").checked});
+  $("#rc").onclick=goCreate;$("#rn").onkeydown=e=>e.key==="Enter"&&goCreate();
+ };
+ renderLaunch();renderPublicRooms();loadPublicRooms();
+ $("#cat-grid").onclick=e=>{
+  const c=e.target.closest("[data-game]");if(!c)return;
+  selectedGame=c.dataset.game;
+  $("#cat-grid").querySelectorAll(".cat-card").forEach(b=>{const on=b.dataset.game===selectedGame;b.classList.toggle("sel",on);b.setAttribute("aria-pressed",String(on))});
+  renderLaunch();
+ };
+ $("#ret-room")?.addEventListener("click",()=>inRoom());
+ $("#lv-cur")?.addEventListener("click",()=>{send({t:"leave"});room=null;gs=null;chat=[];renderFriendsPanel();plaza(selectedGame)});
+ $("#ref-rooms").onclick=loadPublicRooms;
+ $("#jb").onclick=()=>send({t:"join",id:$("#jc").value});
+ $("#jc").onkeydown=e=>e.key==="Enter"&&$("#jb").click();
+}
+function syncInRoomView(resetChat=false){
+ if(!room||!$("#inroom-wrap"))return;
+ const pl=$("#pl"),rmHd=$("#rm-hd"),minNeed=(room.game==="chess"||room.game==="path")&&room.players.length<2&&!gs;
+ if(rmHd)rmHd.innerHTML=`${esc(room.name)} · ${esc(GAME_INFO[room.game]?.title||room.game)} · <span class="chip">Code: ${esc(room.id)}</span> <span class="chip">${room.pub?"Public":"Private"}</span>`;
+ if(pl)pl.innerHTML=room.players.map(p=>`<span class="card row" style="margin:0"><img class="av" style="width:32px;height:32px" src="${esc(avSrc(p.avatar))}" alt="">${esc(p.name)}${p.id===room.host?" (host)":""}${p.ready?" - ready":""}${p.online===false?" (offline)":""}</span>`).join("");
+ const hint=$("#room-wait");if(hint)hint.textContent=minNeed?"Waiting for at least 2 players to join before starting...":"";
+ const clEl=$("#cl");
+ if(clEl){
+  if(resetChat){clEl.innerHTML="";renderedChatIds.clear()}
+  for(const c of chat){
+   if(c.id&&renderedChatIds.has(c.id))continue;
+   if(c.id)renderedChatIds.add(c.id);
+   clEl.insertAdjacentHTML("beforeend",`<div class="row" data-rcid="${esc(c.id||"")}" style="margin:3px 0"><img class="av" style="width:24px;height:24px" src="${esc(avSrc(c.avatar))}" alt=""><span><b>${esc(c.name)}</b> ${esc(c.text)}</span></div>`);
+   clEl.scrollTop=1e9;
+  }
+ }
+ const stBtn=$("#st");if(stBtn)stBtn.disabled=room.host!==me.id||minNeed;
+ if(gs)begin();
+ else if($("#gm")&&$("#gm").dataset.gameStarted==="1")renderPreStart();
+}
+let preStartImg="";
+function renderPreStart(man){
+ const gm=$("#gm");if(!gm||gs||!room)return;
+ gm.dataset.gameStarted="0";
+ const pick=man?(room.game==="jigsaw"?[...man.jigsaw,...man.games]:room.game==="coloring"?man.coloring:room.game==="difference"?man["spot-difference"]:[]):[];
+ if(pick.length&&!pick.includes(preStartImg))preStartImg=pick[0];
+ const gInfo=GAME_INFO[room.game]||{title:room.game};
+ gm.innerHTML=room.game==="chess"?`<div class="card"><b>Chess Room settings</b><p class="note">2 players play (White &amp; Black), extra members join as spectators.</p><div class="row"><label>Clock <select id="ch-clock"><option value="0">Off</option><option value="300">5 minutes</option><option value="600">10 minutes</option></select></label></div></div>`:room.game==="path"?`<div class="card"><b>Kawaii Path settings</b><p class="note">2–4 players race across Sunny Park, Cozy Cafe, Strawberry House, and Dreamy Bus Stop! Extra guests watch as spectators.</p><div class="row"><label>Turn timer <select id="kp-tsec"><option value="15">15 seconds</option><option value="25" selected>25 seconds</option><option value="45">45 seconds</option></select></label></div></div>`:["memory","crossword","quiz"].includes(room.game)?`<div class="card"><b>${esc(gInfo.title)}</b><p class="note" style="margin:4px 0 0">${esc(gInfo.desc)}</p></div>`:`<div class="card"><b>Pick a picture for ${esc(gInfo.title)}</b>${pick.length?`<div class="thumbs" id="pk">${pick.map(p=>`<img src="${A+p}" data-v="${p}" class="${preStartImg===p?"sel":""}" alt="">`).join("")}</div>`:`<p class="note">Loading pictures...</p>`}${room.game==="jigsaw"?`<div class="row">Pieces <select id="pz"><option value="4,3">12</option><option value="6,4">24</option><option value="8,6">48</option><option value="10,10">100</option></select></div>`:""}</div>`;
+ if($("#pk"))$("#pk").onclick=e=>{if(e.target.dataset.v){preStartImg=e.target.dataset.v;[...$("#pk").children].forEach(c=>c.classList.toggle("sel",c===e.target))}};
+}
+function inRoom(){
+ if(!room)return plaza(selectedGame);
+ preStartImg="";
+ V().innerHTML=`<h2 class="t box-hd" id="rm-hd">${esc(room.name)} · ${esc(GAME_INFO[room.game]?.title||room.game)} · <span class="chip">Code: ${esc(room.id)}</span></h2><div class="in" id="inroom-wrap"><div class="row" id="pl"></div><p class="note" id="room-wait" style="margin:0 0 6px"></p><div class="row"><button type="button" id="rd" class="alt">Ready</button><button type="button" id="st">Start Game</button><button type="button" id="lv" class="sm alt">Leave</button><input id="inv" placeholder="Friend's name" style="width:120px"><button type="button" id="ib" class="sm">Invite</button></div><div id="gm"></div>
+ <div class="card"><div class="row" style="margin:0 0 4px;justify-content:space-between"><b>Room chat</b><small class="chip" id="room-conn"></small></div><div id="cl" style="max-height:140px;overflow:auto"></div><div class="row"><input id="ct" maxlength="200" style="flex:1" placeholder="Room chat"><button type="button" id="cs" class="sm">Send</button></div></div></div>`;
  setWsStatus(wsState);renderFriendsPanel();
- const pl=()=>{$("#pl").innerHTML=room.players.map(p=>`<span class="card row" style="margin:0"><img class="av" style="width:32px;height:32px" src="${esc(avSrc(p.avatar))}" alt="">${esc(p.name)}${p.id===room.host?" (host)":""}${p.ready?" - ready":""}${p.online===false?" (offline)":""}</span>`).join("")};pl();
- const cl=m=>{$("#cl").insertAdjacentHTML("beforeend",`<div class="row" style="margin:3px 0"><img class="av" style="width:24px;height:24px" src="${esc(avSrc(m.avatar))}" alt=""><span><b>${esc(m.name)}</b> ${esc(m.text)}</span></div>`);$("#cl").scrollTop=1e9};
- const renderChat=()=>{$("#cl").innerHTML="";chat.forEach(cl)};renderChat();
- onMsg={room:m=>{room=m.room;pl()},chat:m=>{chat.push(m);chat=chat.slice(-50);cl(m)},start:m=>{gs=m.state;begin()}, "game-update":m=>{gs=m.state;begin()},joined:m=>{const prevStarted=!!gs;room=m.room;chat=m.chat||[];gs=m.state||null;pl();renderChat();renderFriendsPanel();if(gs&&(!prevStarted||!$("#gm").children.length))begin()},err:()=>{}};
- $("#rd").onclick=e=>{e.target.dataset.on=e.target.dataset.on?"":"1";send({t:"ready",v:!!e.target.dataset.on})};$("#lv").onclick=()=>{send({t:"leave"});room=null;gs=null;chat=[];renderFriendsPanel();plaza()};
- $("#ib").onclick=()=>{if(send({t:"invite",to:$("#inv").value}))note("Invite sent")};const sc=()=>{const t=$("#ct").value.trim();if(!t)return note("Write a message first",1);if(t.length>200)return note("Message is too long (max 200 characters)",1);if(send({t:"chat",text:t}))$("#ct").value=""};$("#cs").onclick=sc;$("#ct").onkeydown=e=>e.key==="Enter"&&sc();
- MAN.then(man=>{const pick=room.game==="jigsaw"?[...man.jigsaw,...man.games]:room.game==="coloring"?man.coloring:room.game==="difference"?man["spot-difference"]:[];$("#gm").innerHTML=gs?"":(room.game==="chess"?`<div class="card"><b>Chess Room settings</b><p class="note">2 players play (White &amp; Black), extra members join as spectators.</p><div class="row"><label>Clock <select id="ch-clock"><option value="0">Off</option><option value="300">5 minutes</option><option value="600">10 minutes</option></select></label></div></div>`:room.game==="path"?`<div class="card"><b>Kawaii Path settings</b><p class="note">2–4 players race across Sunny Park, Cozy Cafe, Strawberry House, and Dreamy Bus Stop! Extra guests watch as spectators.</p><div class="row"><label>Turn timer <select id="kp-tsec"><option value="15">15 seconds</option><option value="25" selected>25 seconds</option><option value="45">45 seconds</option></select></label></div></div>`:["memory","crossword","quiz"].includes(room.game)?`<div class="card">Ready to play <b>${esc(room.game)}</b>. The host can start the game.</div>`:`<div class="card"><b>Pick a picture</b><div class="thumbs" id="pk">${pick.map((p,i)=>`<img src="${A+p}" data-v="${p}" class="${i?"":"sel"}" alt="">`).join("")}</div>${room.game==="jigsaw"?`<div class="row">Pieces <select id="pz"><option value="4,3">12</option><option value="6,4">24</option><option value="8,6">48</option><option value="10,10">100</option></select></div>`:""}</div>`);let img=pick[0];
-  if($("#pk"))$("#pk").onclick=e=>{if(e.target.dataset.v){img=e.target.dataset.v;[...$("#pk").children].forEach(c=>c.classList.toggle("sel",c===e.target))}};
-  $("#st").onclick=()=>{if(room.host!==me.id)return note("Only the host can start",1);const [c,r]=($("#pz")?.value||"4,3").split(",").map(Number);const clock=+($("#ch-clock")?.value||0);const turnSec=+($("#kp-tsec")?.value||25);send({t:"start",img,cols:c,rows:r,clock,turnSec})};if(gs)begin()})}
-function begin(){if(!$("#gm"))return;$("#gm").innerHTML="";({jigsaw,coloring,memory,difference,crossword,quiz,chess,path}[room.game]||(()=>{$("#gm").textContent="Unknown game"}))()}
-function jigsaw(){const s=gs,im=new Image();im.src=A+s.img;im.onload=()=>{const W=Math.min(640,$("#gm").clientWidth-8||600),H=Math.round(W*im.height/im.width),pw=W/s.cols,ph=H/s.rows;
- $("#gm").innerHTML=`<div class="row"><b id="tm">0:00</b><span id="pg"></span><img src="${A+esc(s.img)}" alt="Reference" style="height:70px;border:2px solid var(--line)"></div><div id="board" style="width:${W}px;height:${H}px"></div>`;const b=$("#board"),els=[];
- const upd=()=>{$("#pg").textContent=s.pieces.filter(p=>p.done).length+" / "+s.pieces.length+" placed"};
- const place=(e,p)=>{e.style.left=p.x*W-pw/2+"px";e.style.top=p.y*H-ph/2+"px";e.classList.toggle("d",!!p.done);e.title=p.by?"Placed by "+p.by:"";e.style.zIndex=p.done?1:5};
- s.pieces.forEach((p,i)=>{const e=document.createElement("div");e.className="pc";e.style.cssText+=`width:${pw}px;height:${ph}px;background:url(${A+s.img}) ${-(i%s.cols)*pw}px ${-Math.floor(i/s.cols)*ph}px/${W}px ${H}px`;place(e,p);b.append(e);els.push(e);
-  e.onpointerdown=ev=>{if(p.done)return;e.setPointerCapture(ev.pointerId);let last=0;const mv=x=>{const r=b.getBoundingClientRect();p.x=Math.min(1,Math.max(0,(x.clientX-r.left)/W));p.y=Math.min(1,Math.max(0,(x.clientY-r.top)/H));place(e,p);if(Date.now()-last>50){last=Date.now();send({t:"move",i,x:p.x,y:p.y})}};
-   const up=x=>{e.removeEventListener("pointermove",mv);e.removeEventListener("pointerup",up);send({t:"move",i,x:p.x,y:p.y,drop:1})};e.addEventListener("pointermove",mv);e.addEventListener("pointerup",up)}});upd();
- onMsg.move=m=>{const p=s.pieces[m.i];Object.assign(p,{x:m.x,y:m.y,done:m.done,by:m.by});place(els[m.i],p);upd();if(m.win){clearInterval(tt);note("Puzzle complete! Scores saved.")}};
- const tt=setInterval(()=>{if(!$("#tm"))return clearInterval(tt);const d=Math.floor((Date.now()-s.t0)/1000);$("#tm").textContent=Math.floor(d/60)+":"+String(d%60).padStart(2,"0")},500)}}
-function coloring(){const s=gs;$("#gm").innerHTML=`<div class="row"><input type="color" id="cp" value="#f4679f"><input type="range" id="bw" min="2" max="40" value="8"><button class="sm alt" id="er">Eraser</button><button class="sm" id="dl">Download</button></div><div id="board" style="position:relative;width:min(640px,100%)"><img id="bi" src="${A+esc(s.img)}" alt="" style="width:100%"><canvas id="cv" style="position:absolute;inset:0;width:100%;height:100%;mix-blend-mode:multiply"></canvas></div>`;
- const bi=$("#bi"),cv=$("#cv");bi.onload=()=>{cv.width=bi.naturalWidth;cv.height=bi.naturalHeight;s.strokes.forEach(draw)};let col="#f4679f",erase=false;
- function draw(st){const c=cv.getContext("2d");c.strokeStyle=st.c;c.lineWidth=st.w;c.lineCap=c.lineJoin="round";c.beginPath();for(let i=0;i<st.p.length;i+=2)i?c.lineTo(st.p[i]*cv.width,st.p[i+1]*cv.height):c.moveTo(st.p[i]*cv.width,st.p[i+1]*cv.height);if(st.p.length===2)c.lineTo(st.p[0]*cv.width+.1,st.p[1]*cv.height);c.stroke()}
- $("#cp").oninput=e=>{col=e.target.value;erase=false};$("#er").onclick=()=>erase=true;let cur=null;
+ renderedChatIds=new Set();$("#cl").innerHTML="";
+ chat.forEach(c=>{if(c.id)renderedChatIds.add(c.id);$("#cl").insertAdjacentHTML("beforeend",`<div class="row" data-rcid="${esc(c.id||"")}" style="margin:3px 0"><img class="av" style="width:24px;height:24px" src="${esc(avSrc(c.avatar))}" alt=""><span><b>${esc(c.name)}</b> ${esc(c.text)}</span></div>`)});
+ $("#cl").scrollTop=1e9;
+ onMsg={
+  room:()=>{syncInRoomView()},
+  chat:m=>{
+   const clEl=$("#cl");if(!clEl)return;
+   if(m.id&&clEl.querySelector(`[data-rcid="${m.id}"]`))return;
+   if(m.id)renderedChatIds.add(m.id);
+   clEl.insertAdjacentHTML("beforeend",`<div class="row" data-rcid="${esc(m.id||"")}" style="margin:3px 0"><img class="av" style="width:24px;height:24px" src="${esc(avSrc(m.avatar))}" alt=""><span><b>${esc(m.name)}</b> ${esc(m.text)}</span></div>`);
+   clEl.scrollTop=1e9;
+  },
+  start:()=>{begin()},
+  "game-update":()=>{begin()},
+  err:()=>{}
+ };
+ $("#rd").onclick=e=>{e.target.dataset.on=e.target.dataset.on?"":"1";send({t:"ready",v:!!e.target.dataset.on})};
+ $("#lv").onclick=()=>{send({t:"leave"});room=null;gs=null;chat=[];renderedChatIds=new Set();renderFriendsPanel();plaza(selectedGame)};
+ $("#ib").onclick=()=>{const to=$("#inv").value.trim();if(!to)return note("Enter a friend's username first",1);if(send({t:"invite",to})){note("Invite sent");$("#inv").value=""}};
+ const sc=()=>{const t=$("#ct").value.trim();if(!t)return note("Write a message first",1);if(t.length>200)return note("Message is too long (max 200 characters)",1);if(send({t:"chat",text:t}))$("#ct").value=""};
+ $("#cs").onclick=sc;$("#ct").onkeydown=e=>e.key==="Enter"&&sc();
+ $("#st").onclick=()=>{if(room.host!==me.id)return note("Only the host can start",1);const [c,r]=($("#pz")?.value||"4,3").split(",").map(Number);const clock=+($("#ch-clock")?.value||0);const turnSec=+($("#kp-tsec")?.value||25);send({t:"start",img:preStartImg,cols:c,rows:r,clock,turnSec})};
+ syncInRoomView();
+ if(!gs){renderPreStart(null);MAN.then(man=>{if(room&&!gs&&$("#gm"))renderPreStart(man)})}
+}
+function begin(){if(!$("#gm"))return;$("#gm").innerHTML="";$("#gm").dataset.gameStarted=gs?"1":"0";({jigsaw,coloring,memory,difference,crossword,quiz,chess,path}[room.game]||(()=>{$("#gm").textContent="Unknown game"}))()}
+function jigsaw(){const s=gs;let b=null,els=[];
+ onMsg.move=m=>{if(!b||!els[m.i])return;const p=s.pieces[m.i];Object.assign(p,{x:m.x,y:m.y,done:m.done,by:m.by});const W=b.clientWidth,H=b.clientHeight,pw=W/s.cols,ph=H/s.rows;const el=els[m.i];el.style.left=p.x*W-pw/2+"px";el.style.top=p.y*H-ph/2+"px";el.classList.toggle("d",!!p.done);el.title=p.by?"Placed by "+p.by:"";el.style.zIndex=p.done?1:5;$("#pg").textContent=s.pieces.filter(x=>x.done).length+" / "+s.pieces.length+" placed";if(m.win){s.win=true;if($("#jg-win"))$("#jg-win").hidden=false;note("Puzzle complete! Scores saved.")}};
+ const im=new Image();im.src=A+s.img;
+ const initBoard=()=>{
+  const boxW=$("#gm").clientWidth;const W=Math.max(240,Math.min(640,(boxW>24?boxW:600)-8)),H=Math.round(W*im.height/im.width),pw=W/s.cols,ph=H/s.rows;
+  $("#gm").innerHTML=`<div class="row"><b id="tm">0:00</b><span id="pg"></span><img src="${A+esc(s.img)}" alt="Reference" style="height:70px;border:2px solid var(--line)"></div><div class="card" id="jg-win" ${(s.win||s.pieces.every(p=>p.done))?"":"hidden"}><b>🎉 Puzzle complete! Scores saved.</b></div><div id="board" style="width:${W}px;height:${H}px"></div>`;b=$("#board");els=[];
+  const upd=()=>{$("#pg").textContent=s.pieces.filter(p=>p.done).length+" / "+s.pieces.length+" placed"};
+  const place=(e,p)=>{e.style.left=p.x*W-pw/2+"px";e.style.top=p.y*H-ph/2+"px";e.classList.toggle("d",!!p.done);e.title=p.by?"Placed by "+p.by:"";e.style.zIndex=p.done?1:5};
+  s.pieces.forEach((p,i)=>{const e=document.createElement("div");e.className="pc";e.style.cssText+=`width:${pw}px;height:${ph}px;background:url(${A+s.img}) ${-(i%s.cols)*pw}px ${-Math.floor(i/s.cols)*ph}px/${W}px ${H}px`;place(e,p);b.append(e);els.push(e);
+   e.onpointerdown=ev=>{if(p.done||s.win)return;e.setPointerCapture(ev.pointerId);let last=0;const mv=x=>{const r=b.getBoundingClientRect();p.x=Math.min(1,Math.max(0,(x.clientX-r.left)/W));p.y=Math.min(1,Math.max(0,(x.clientY-r.top)/H));place(e,p);if(Date.now()-last>50){last=Date.now();send({t:"move",i,x:p.x,y:p.y})}};
+    const up=()=>{e.removeEventListener("pointermove",mv);e.removeEventListener("pointerup",up);send({t:"move",i,x:p.x,y:p.y,drop:1})};e.addEventListener("pointermove",mv);e.addEventListener("pointerup",up)}});upd();
+  const tt=setInterval(()=>{if(!$("#tm")||s.win)return clearInterval(tt);const d=Math.floor((Date.now()-s.t0)/1000);$("#tm").textContent=Math.floor(d/60)+":"+String(d%60).padStart(2,"0")},500);
+ };
+ im.onload=initBoard;if(im.complete&&im.naturalWidth>0)initBoard();
+}
+function coloring(){const s=gs;$("#gm").innerHTML=`<div class="row"><input type="color" id="cp" value="#f4679f"><input type="range" id="bw" min="2" max="40" value="8"><button type="button" class="sm alt" id="er">Eraser</button><button type="button" class="sm" id="dl">Download</button>${room.host===me.id&&!s.finished?`<button type="button" class="sm" id="col-fin">Finish &amp; Save Score</button>`:""}</div>${s.finished?`<div class="card"><b>🎨 Coloring session finished &amp; scores saved!</b></div>`:""}<div id="board" style="position:relative;width:min(640px,100%)"><img id="bi" src="${A+esc(s.img)}" alt="" style="width:100%"><canvas id="cv" style="position:absolute;inset:0;width:100%;height:100%;mix-blend-mode:multiply"></canvas></div>`;
+ const bi=$("#bi"),cv=$("#cv");let col="#f4679f",erase=false,cur=null;
+ function draw(st){if(!cv.width)return;const c=cv.getContext("2d");c.strokeStyle=st.c;c.lineWidth=st.w;c.lineCap=c.lineJoin="round";c.beginPath();for(let i=0;i<st.p.length;i+=2)i?c.lineTo(st.p[i]*cv.width,st.p[i+1]*cv.height):c.moveTo(st.p[i]*cv.width,st.p[i+1]*cv.height);if(st.p.length===2)c.lineTo(st.p[0]*cv.width+.1,st.p[1]*cv.height);c.stroke()}
+ const initCanvas=()=>{if(!bi.naturalWidth)return;cv.width=bi.naturalWidth;cv.height=bi.naturalHeight;s.strokes.forEach(draw)};
+ bi.onload=initCanvas;if(bi.complete&&bi.naturalWidth>0)initCanvas();
+ $("#cp").oninput=e=>{col=e.target.value;erase=false};$("#er").onclick=()=>erase=true;
+ $("#col-fin")?.addEventListener("click",()=>send({t:"game-action",action:"finish"}));
  const pt=e=>{const r=cv.getBoundingClientRect();return[+((e.clientX-r.left)/r.width).toFixed(4),+((e.clientY-r.top)/r.height).toFixed(4)]};
- cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);cur={c:erase?"#ffffff":col,w:+$("#bw").value*cv.width/640,p:pt(e)};draw(cur)};
+ cv.onpointerdown=e=>{if(s.finished)return;cv.setPointerCapture(e.pointerId);cur={c:erase?"#ffffff":col,w:+$("#bw").value*(cv.width||640)/640,p:pt(e)};draw(cur)};
  cv.onpointermove=e=>{if(!cur)return;cur.p.push(...pt(e));draw({...cur,p:cur.p.slice(-4)})};
  cv.onpointerup=()=>{if(!cur)return;if(cur.p.length>180)cur.p=cur.p.filter((_,i)=>i%4<2);send({t:"stroke",c:cur.c,w:cur.w,p:cur.p});s.strokes.push(cur);cur=null};
- onMsg.stroke=m=>{s.strokes.push(m.s);draw(m.s);const t=$("#tt");note(m.s.n+" is coloring")};
+ onMsg.stroke=m=>{s.strokes.push(m.s);draw(m.s);note(m.s.n+" is coloring")};
  $("#dl").onclick=()=>{const o=document.createElement("canvas");o.width=cv.width;o.height=cv.height;const c=o.getContext("2d");c.fillStyle="#fff";c.fillRect(0,0,o.width,o.height);c.drawImage(cv,0,0);c.globalCompositeOperation="multiply";c.drawImage(bi,0,0);const a=document.createElement("a");a.download="hwm-coloring.png";a.href=o.toDataURL();a.click()}}
-
-function memory(){const s=gs;$("#gm").innerHTML=`<div class="row"><b>Memory Match</b><span>Matched: ${s.matched.length}/8</span></div><div class="plaza" id="memory-board" style="grid-template-columns:repeat(4,minmax(48px,1fr))">${s.cards.map((c,i)=>`<button data-card="${i}" style="min-height:70px;font-size:22px">${c.face||s.matched.includes(c.pair)?"★":"?"}</button>`).join("")}</div><p>Find all eight matching pairs. Everyone shares the same board.</p>`;
+const MEM_ICONS=["🍎","🍓","⭐","🌸","🧁","🎀","🪩","🌈"];
+function memory(){const s=gs;$("#gm").innerHTML=`<div class="row"><b>Memory Match</b><span>Matched: ${s.matched.length}/8</span></div>${s.finished?`<div class="card"><b>🎉 Memory complete!</b> ${Object.entries(s.scores).map(x=>esc(x[0])+": "+x[1]+" pts").join(" · ")}</div>`:""}<div class="plaza" id="memory-board" style="grid-template-columns:repeat(4,minmax(48px,1fr))">${s.cards.map((c,i)=>{const up=c.face||s.matched.includes(c.pair);return `<button type="button" data-card="${i}" style="min-height:70px;font-size:24px" ${up||s.finished?"disabled":""} aria-label="${up?MEM_ICONS[c.pair]:"Hidden card "+(i+1)}">${up?MEM_ICONS[c.pair]:"?"}</button>`}).join("")}</div><p>Scores: ${Object.entries(s.scores).map(x=>esc(x[0])+": "+x[1]).join(" · ")||"Find all 8 matching kawaii pairs!"}</p>`;
  V().querySelectorAll("[data-card]").forEach(b=>b.onclick=()=>send({t:"game-action",action:"flip",index:+b.dataset.card}));}
-function difference(){const s=gs;$("#gm").innerHTML=`<div class="row"><b>Find the Difference</b><span>${s.found.length}/${s.spots.length} found</span></div><p>Compare the two pictures and tap the five changes in the right picture.</p><div id="diff" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;max-width:760px"><div><b>Original</b><img src="${A+esc(s.img)}" style="width:100%;display:block" alt="Original picture"></div><div style="position:relative"><b>Find them!</b><img src="${A+esc(s.diffImg)}" style="width:100%;display:block" alt="Picture with differences">${s.spots.map((p,i)=>`<button data-spot="${i}" aria-label="Difference ${i+1}" style="position:absolute;left:${p[0]*100}%;top:calc(1.4em + ${p[1]*100}%);width:32px;height:32px;border-radius:50%;transform:translate(-50%,-50%);opacity:${s.found.includes(i)?1:.01};background:#ff5fa5;border:2px solid white">${s.found.includes(i)?"✓":""}</button>`).join("")}</div></div><p>Scores: ${Object.entries(s.scores).map(x=>esc(x[0])+": "+x[1]).join(" · ")}</p>`;
+function difference(){const s=gs;$("#gm").innerHTML=`<div class="row"><b>Find the Difference</b><span>${s.found.length}/${s.spots.length} found</span></div>${s.finished?`<div class="card"><b>🎉 All 5 differences found!</b> Scores saved.</div>`:""}<p>Compare the two pictures and tap the five changes in the right picture.</p><div id="diff" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;max-width:760px"><div><b>Original</b><img src="${A+esc(s.img)}" style="width:100%;display:block" alt="Original picture"></div><div><b>Find them!</b><div style="position:relative;display:block"><img src="${A+esc(s.diffImg)}" style="width:100%;display:block" alt="Picture with differences">${s.spots.map((p,i)=>`<button type="button" data-spot="${i}" aria-label="Difference ${i+1}" style="position:absolute;left:${p[0]*100}%;top:${p[1]*100}%;width:36px;height:36px;border-radius:50%;transform:translate(-50%,-50%);opacity:${s.found.includes(i)?1:.01};background:#ff5fa5;border:2px solid white;color:#fff;font-weight:700">${s.found.includes(i)?"✓":""}</button>`).join("")}</div></div></div><p>Scores: ${Object.entries(s.scores).map(x=>esc(x[0])+": "+x[1]).join(" · ")||"0"}</p>`;
  V().querySelectorAll("[data-spot]").forEach(b=>b.onclick=()=>send({t:"game-action",action:"spot",index:+b.dataset.spot}));}
-function crossword(){const s=gs,words=["CAT","RAT","CAR","ANT"],coords=[[0,0,"a"],[2,0,"a"],[0,0,"d"],[0,1,"d"]],cells=Array.from({length:3},()=>Array(3).fill(""));
+function crossword(){const s=gs,words=["CAR","TEA","CAT","ATE"],coords=[[0,0,"a"],[2,0,"a"],[0,0,"d"],[0,1,"d"]],cells=Array.from({length:3},()=>Array(3).fill(""));
  s.solved.forEach(i=>{const [r,c,d]=coords[i];[...words[i]].forEach((ch,n)=>{cells[r+(d==="d"?n:0)][c+(d==="a"?n:0)]=ch})});
- $("#gm").innerHTML=`<b>Crossword Puzzle</b><p>Fill the clues and check each word. The shared grid fills as words are solved.</p><table style="border-collapse:collapse;margin:10px auto">${cells.map((row,r)=>`<tr>${row.map((ch,c)=>`<td style="width:42px;height:42px;text-align:center;border:2px solid #8b5573;background:${s.grid[r][c]==="#"?"#6b4960":"#fff"};font-size:20px;font-weight:bold">${s.grid[r][c]==="#"?"":ch||"_"}</td>`).join("")}</tr>`).join("")}</table>${s.answers.map((x,i)=>`<div class="card"><label>${i+1}. ${esc(x.clue)} ${s.solved.includes(i)?"✓":""}<div class="row"><input data-word="${i}" maxlength="${x.length}" ${s.solved.includes(i)?"disabled":""} placeholder="${x.length} letters"><button data-submit="${i}" ${s.solved.includes(i)?"disabled":""}>Check</button></div></label></div>`).join("")}<p>Score: ${Object.entries(s.scores).map(x=>esc(x[0])+": "+x[1]).join(" · ")}</p>`;
- V().querySelectorAll("[data-submit]").forEach(b=>b.onclick=()=>send({t:"game-action",action:"word",index:+b.dataset.submit,value:V().querySelector(`[data-word="${b.dataset.submit}"]`).value}));}
-function quiz(){const s=gs,q=s.questions[s.round];if(s.finished||!q){$("#gm").innerHTML=`<div class="card"><h3>Quiz complete!</h3><p>${Object.entries(s.scores).map(x=>esc(x[0])+": "+x[1]+" points").join(" · ")||"Thanks for playing!"}</p></div>`;return}$("#gm").innerHTML=`<div class="row"><b>Quiz Room · Question ${s.round+1}/${s.questions.length}</b></div><div class="card"><h3>${esc(q.q)}</h3>${q.a.map((x,i)=>`<button data-answer="${i}" style="display:block;width:100%;margin:8px 0">${esc(x)}</button>`).join("")}</div><p>Scores: ${Object.entries(s.scores).map(x=>esc(x[0])+": "+x[1]).join(" · ")}</p>`;
+ $("#gm").innerHTML=`<b>Crossword Puzzle</b>${s.finished?`<div class="card"><b>🎉 Crossword complete!</b> ${Object.entries(s.scores).map(x=>esc(x[0])+": "+x[1]+" pts").join(" · ")}</div>`:""}<p>Fill the clues and check each word. The shared grid fills as words are solved.</p><table style="border-collapse:collapse;margin:10px auto">${cells.map((row,r)=>`<tr>${row.map((ch,c)=>`<td style="width:42px;height:42px;text-align:center;border:2px solid #8b5573;background:${s.grid[r][c]==="#"?"#6b4960":"#fff"};color:#193045;font-size:20px;font-weight:bold">${s.grid[r][c]==="#"?"":ch||"_"}</td>`).join("")}</tr>`).join("")}</table>${s.answers.map((x,i)=>`<div class="card"><label>${i+1}. ${esc(x.clue)} ${s.solved.includes(i)?"✓":""}<div class="row"><input data-word="${i}" maxlength="${x.length}" ${s.solved.includes(i)?"disabled":""} placeholder="${x.length} letters"><button type="button" data-submit="${i}" ${s.solved.includes(i)?"disabled":""}>Check</button></div></label></div>`).join("")}<p>Score: ${Object.entries(s.scores).map(x=>esc(x[0])+": "+x[1]).join(" · ")||"0"}</p>`;
+ V().querySelectorAll("[data-submit]").forEach(b=>{const go=()=>send({t:"game-action",action:"word",index:+b.dataset.submit,value:V().querySelector(`[data-word="${b.dataset.submit}"]`).value});b.onclick=go;V().querySelector(`[data-word="${b.dataset.submit}"]`).onkeydown=e=>e.key==="Enter"&&go()});}
+function quiz(){const s=gs,q=s.questions[s.round];if(s.finished||!q){$("#gm").innerHTML=`<div class="card"><h3>🎉 Quiz complete!</h3><p>${Object.entries(s.scores).map(x=>esc(x[0])+": "+x[1]+" points").join(" · ")||"Thanks for playing!"}</p></div>`;return}
+ const myPick=(s.picks||{})[me.id];
+ $("#gm").innerHTML=`<div class="row"><b>Quiz Room · Question ${s.round+1}/${s.questions.length}</b>${myPick!==undefined?`<span class="chip">Answer submitted — waiting for round...</span>`:""}</div><div class="card"><h3>${esc(q.q)}</h3>${q.a.map((x,i)=>`<button type="button" data-answer="${i}" class="${myPick===i?"":"alt"}" ${myPick!==undefined?"disabled":""} style="display:block;width:100%;margin:8px 0">${esc(x)}</button>`).join("")}</div><p>Scores: ${Object.entries(s.scores).map(x=>esc(x[0])+": "+x[1]).join(" · ")||"0"}</p>`;
  V().querySelectorAll("[data-answer]").forEach(b=>b.onclick=()=>{V().querySelectorAll("[data-answer]").forEach(x=>x.disabled=true);send({t:"game-action",action:"answer",answer:+b.dataset.answer})});}
 async function gamingProfile(name){const d=await api("gaming-profile/"+encodeURIComponent(name));V().innerHTML=hd(esc(d.user.name)+" · Gaming Profile")+`<div class="in"><div class="row"><img class="av" src="${esc(avSrc(d.user.avatar))}"><b>${esc(d.user.name)}</b></div><h3>Best scores</h3>${d.scores.map(x=>`<div class="card">${esc(x.game)} · best ${x.best} · played ${x.played}</div>`).join("")||"<p>No games played yet.</p>"}<h3>Achievements</h3><div class="people">${d.allAchievements.map(x=>`<div class="card">${x.earned?"🏅":"🔒"} <b>${esc(x.title)}</b><p>${esc(x.desc)}</p></div>`).join("")}</div><h3>Recently played</h3>${d.recent.map(x=>`<div class="row">${esc(x.game)} · ${x.score} pts · ${ago(x.ts)}</div>`).join("")}</div>`}
 let chessSel=null,chessSkin=localStorage.getItem("hwm_chess_skin")||"pink",chessSet=localStorage.getItem("hwm_chess_set")||"kawaii",chessClockTick=null;

@@ -128,6 +128,20 @@ a{color:var(--link)}img{max-width:100%;display:block}
 .kp-log{max-height:110px;overflow-y:auto;font-size:12px;padding:6px 10px;border:2px solid var(--border);background:var(--surface)}
 .kp-log div{padding:2px 0;border-bottom:1px dashed var(--accent-soft)}
 @media (max-width:520px){.kp-tok{width:24px;height:24px}}
+.catalog{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:8px 0 12px}
+#view .cat-card{display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px;border:2px solid var(--border);background:var(--surface);color:var(--text);text-align:center;cursor:pointer;box-shadow:none !important;min-height:0}
+#view .cat-card img{width:100%;aspect-ratio:4/3;object-fit:cover;border:1px solid var(--border);background:var(--accent-soft)}
+#view .cat-card b{font-size:13px;line-height:1.2}
+#view .cat-card small{font-size:11px;opacity:.85;line-height:1.2}
+#view .cat-card.sel{border-color:var(--accent-dark);background:var(--accent-soft);outline:3px solid var(--accent);outline-offset:-1px}
+.room-list{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+.room-card{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;border:2px solid var(--border);padding:8px 10px;background:var(--surface)}
+.dm-tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.dm-pill{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border:2px solid var(--border);background:var(--surface);color:var(--text);text-decoration:none;font-size:13px;font-weight:700}
+.dm-pill.active{background:var(--accent);color:var(--btn-text);border-color:var(--accent-dark)}
+.dm-badge{padding:0 5px;background:#e0315c;color:#fff;font-size:11px;font-weight:700}
+#cv{touch-action:none}
+@media (max-width:768px){.catalog{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}#view .cat-card{width:100% !important}}
 body[data-view="soon"] .home{display:none}body[data-view="soon"] .soon{display:block}
 footer{padding:14px;text-align:center;font-size:12px;border-top:2px dashed var(--border);background:var(--accent-soft);color:var(--text)}
 :focus-visible{outline:3px solid #4bb8e0;outline-offset:2px}
@@ -217,16 +231,16 @@ footer{padding:14px;text-align:center;font-size:12px;border-top:2px dashed var(-
      <img src="assets/web/stickers/kitty-strawberry.png" alt=""></div>
      <div class="news" aria-label="Announcements"><span>Accounts, friends, messages, the guestbook and the Game Plaza are open - jigsaw and coloring rooms are playable together</span></div></section>
 
-   <section class="box blue"><h2>Game Plaza — popular rooms</h2><div class="plaza">
-     <a class="game" href="#game-plaza"><img src="assets/web/games/apple.jpg" alt=""><b>Jigsaw</b></a>
-     <a class="game" href="#game-plaza"><img src="assets/web/games/space.jpg" alt=""><b>Crossword</b></a>
-     <a class="game" href="#game-plaza"><img src="assets/web/games/jelly.jpg" alt=""><b>Coloring Room</b></a>
-     <a class="game" href="#game-plaza"><img src="assets/web/games/rocket.jpg" alt=""><b>Memory Match</b></a>
-     <a class="game" href="#game-plaza"><img src="assets/web/games/plane.jpg" alt=""><b>Find the Difference</b></a>
-     <a class="game" href="#game-plaza"><img src="assets/web/games/poster.jpg" alt=""><b>Quiz Room</b></a>
-     <a class="game" href="#game-plaza"><img src="assets/chess/pieces/wK.png" alt="" style="object-fit:contain;background:#ffc4e1;padding:10px"><b>Chess Room</b></a>
-     <a class="game" href="#game-plaza"><img src="assets/stickers/pompompurin.png" alt="" style="object-fit:contain;background:#fff4d6;padding:10px"><b>Kawaii Path</b></a></div>
-     <p class="note in" style="margin:0">Open a room in Game Plaza to see live players and active tables.</p></section>
+   <section class="box blue"><h2>Game Plaza — popular games</h2><div class="plaza">
+     <a class="game" href="#game-plaza/jigsaw"><img src="assets/web/games/apple.jpg" alt=""><b>Jigsaw</b></a>
+     <a class="game" href="#game-plaza/crossword"><img src="assets/web/games/space.jpg" alt=""><b>Crossword</b></a>
+     <a class="game" href="#game-plaza/coloring"><img src="assets/web/games/jelly.jpg" alt=""><b>Coloring Room</b></a>
+     <a class="game" href="#game-plaza/memory"><img src="assets/web/games/rocket.jpg" alt=""><b>Memory Match</b></a>
+     <a class="game" href="#game-plaza/difference"><img src="assets/web/games/plane.jpg" alt=""><b>Find the Difference</b></a>
+     <a class="game" href="#game-plaza/quiz"><img src="assets/web/games/poster.jpg" alt=""><b>Quiz Room</b></a>
+     <a class="game" href="#game-plaza/chess"><img src="assets/chess/pieces/wK.png" alt="" style="object-fit:contain;background:#ffc4e1;padding:10px"><b>Chess Room</b></a>
+     <a class="game" href="#game-plaza/path"><img src="assets/stickers/pompompurin.png" alt="" style="object-fit:contain;background:#fff4d6;padding:10px"><b>Kawaii Path</b></a></div>
+     <p class="note in" style="margin:0">Click any game above to launch or join an active room in Game Plaza.</p></section>
 
    <section class="box lav"><h2>Community activity</h2><ul class="feed" id="home-feed">
      <li><img src="assets/stickers/melody.png" alt=""><span>Sign in to see live community posts, journal entries, and friend updates.</span></li></ul></section>
@@ -259,10 +273,13 @@ footer{padding:14px;text-align:center;font-size:12px;border-top:2px dashed var(-
 const S={home:["Home"],"my-space":["My Space",2,"Your personal homepage: avatar, bio, music, widgets and friends."],community:["Community",2,"Posts, comments, likes, following and discovering new people."],gallery:["Gallery",2,"Photo albums and shared artwork."],diary:["Diary",2,"Daily entries, public or private."],friends:["Friends",2,"Requests, friend list and online status."],messages:["Messages",2,"Private chats with unread badges."],guestbook:["Guestbook",2,"Leave notes on someone’s page."],"game-plaza":["Game Plaza",4,"Eight playable games including Chess Room and Kawaii Path, shared rooms, achievements and player scores."],"gaming-profile":["Gaming Profile"],"achievements":["Achievements"],customize:["Customize",2,"Backgrounds, stickers, GIFs, colors and widget layout."]};
 const tabs=document.getElementById("tabs"),menu=document.getElementById("menu");
 for(const k in S){for(const [el,wrap] of [[tabs,"li"],[menu,""]]){const a=document.createElement("a");a.href="#"+k;a.textContent=S[k][0];a.dataset.k=k;if(wrap){const li=document.createElement("li");li.append(a);el.append(li)}else el.append(a)}}
-function route(){const k=(location.hash||"#home").slice(1),v=S[k.split("/")[0]]||S.home,key=S[k.split("/")[0]]?k.split("/")[0]:"home";
+function route(){const k=(location.hash||"#home").slice(1),parts=k.split("/"),rawKey=parts[0];
+ const key=(S[rawKey]||rawKey==="user")?rawKey:"home";
+ let arg="";if(parts.length>1){try{arg=decodeURIComponent(parts.slice(1).join("/"))}catch{arg=parts.slice(1).join("/")}}
  document.body.dataset.view=key==="home"?"home":"soon";
  document.querySelectorAll("[data-k]").forEach(a=>a.toggleAttribute("aria-current",a.dataset.k===key&&a.closest("#tabs")));
- if(key!=="home"&&window.show)show(key,k.split("/")[1])}
+ if(key==="home"&&window.refreshHomeWidgets)window.refreshHomeWidgets();
+ if(key!=="home"&&window.show)show(key,arg)}
 addEventListener("hashchange",route);route();window.reroute=route;
 (function(){const d=new Date(),y=d.getFullYear(),m=d.getMonth(),first=new Date(y,m,1).getDay(),n=new Date(y,m+1,0).getDate();
  let h="<tr><th colspan=7>"+d.toLocaleString("en",{month:"long"})+" "+y+"</th></tr><tr>"+"SMTWTFS".split("").map(x=>"<th>"+x+"</th>").join("")+"</tr><tr>"+"<td></td>".repeat(first);
