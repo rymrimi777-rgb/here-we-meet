@@ -8,58 +8,63 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Mochiy+Pop+One&family=Zen+Maru+Gothic:wght@400;700&display=swap" rel="stylesheet">
 <style>
-:root{--dot:#b9e6f1;--sky:#d9f3f9;--paper:#fffdf7;--ink:#6b3f5e;--pink:#ff8fbf;--pinkl:#fcd5e3;--lav:#e3d6f8;--mint:#cdf0df;--yel:#fdf1b3;--line:#f08db5;--link:#d2478b;--gloss:#ffffffaa;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--dot:#3d3b82;--sky:#2b2960;--paper:#2a2349;--ink:#f7dcee;--pinkl:#5b3463;--lav:#43397f;--mint:#2e5a58;--yel:#5a4f2b;--line:#c46b9d;--link:#ff9fcf;--gloss:#ffffff33}}
-:root[data-theme="dark"]{--dot:#3d3b82;--sky:#2b2960;--paper:#2a2349;--ink:#f7dcee;--pinkl:#5b3463;--lav:#43397f;--mint:#2e5a58;--yel:#5a4f2b;--line:#c46b9d;--link:#ff9fcf;--gloss:#ffffff33}
+:root{--bg:#e7f4fb;--surface:#fcfdff;--text:#193045;--accent:#2d76a8;--accent-soft:#d3ebf8;--border:#76b5da;--accent-dark:#20577d;--btn-text:#ffffff;--dot:#c3e4f4;--sky:var(--bg);--paper:var(--surface);--ink:var(--text);--pink:var(--accent);--pinkl:var(--accent-soft);--lav:#e1eef9;--mint:#d6f0e8;--yel:#fdf3d1;--line:var(--border);--link:#1f6493;--head-a:#d9eefb;--head-b:#eef7fd;--tab-text:#1f6493;--tag-text:#2d5678;--gloss:#ffffffaa;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+:root[data-theme="night"]{--bg:#0f1d2e;--surface:#15263b;--text:#eaf3fc;--accent:#5ba8df;--accent-soft:#1f3754;--border:#4879a8;--accent-dark:#33648c;--btn-text:#0c1827;--dot:#192e47;--sky:var(--bg);--paper:var(--surface);--ink:var(--text);--pink:var(--accent);--pinkl:var(--accent-soft);--lav:#1d3552;--mint:#1a3c48;--yel:#213850;--line:var(--border);--link:#87c8f7;--head-a:#162c44;--head-b:#1c3959;--tab-text:#87c8f7;--tag-text:#b8d5f0;--gloss:#ffffff33}
 *{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
-body{margin:0;color:var(--ink);font:15px/1.6 "Zen Maru Gothic","Hiragino Maru Gothic ProN","Yu Gothic",system-ui,sans-serif;background:var(--sky) radial-gradient(var(--dot) 27%,transparent 29%) 0 0/24px 24px}
+body{margin:0;color:var(--text);font:15px/1.6 "Zen Maru Gothic","Hiragino Maru Gothic ProN","Yu Gothic",system-ui,sans-serif;background:var(--bg) radial-gradient(var(--dot) 27%,transparent 29%) 0 0/24px 24px}
 a{color:var(--link)}img{max-width:100%;display:block}
-.page{max-width:1000px;margin:0 auto;background:var(--paper);border-inline:4px solid #f4679f;box-shadow:0 0 0 4px #fff}
-.lace{height:14px;background:radial-gradient(circle at 7px 0,transparent 6px,var(--pinkl) 7px) 0 0/14px 14px}
-.head{position:relative;display:flex;align-items:center;gap:16px;min-height:150px;padding:14px 20px;overflow:hidden;background:linear-gradient(#ffd3e8,#fff3c4)}
-.head::after{content:"";position:absolute;inset:0 0 0 38%;background:url(assets/web/backgrounds/sanrio-pink.jpg) center/cover;-webkit-mask:linear-gradient(90deg,transparent,#000 40%);mask:linear-gradient(90deg,transparent,#000 40%);opacity:.9}
-.logo{position:relative;z-index:1;margin:0;font:400 clamp(34px,7vw,58px)/1 "Mochiy Pop One","Zen Maru Gothic",sans-serif;letter-spacing:1px;-webkit-text-stroke:5px #fff;paint-order:stroke fill;text-shadow:3px 3px 0 #ffb3d4}
-.logo i{font-style:normal}.logo i:nth-child(4n+1){color:#ff6fae}.logo i:nth-child(4n+2){color:#5cc3e8}.logo i:nth-child(4n+3){color:#b394ee}.logo i:nth-child(4n){color:#ffb347}
-.tag{position:relative;z-index:1;margin:6px 0 0;color:#8a4f78;font-weight:700}
-.ws-pill{display:inline-flex;align-items:center;gap:6px;margin-top:6px;padding:2px 8px;border:2px solid var(--line);background:var(--paper);font-size:12px;font-weight:700;color:var(--ink);position:relative;z-index:1}
+.page{max-width:1000px;margin:0 auto;background:var(--surface);border-inline:4px solid var(--accent);box-shadow:0 0 0 4px var(--surface),0 6px 18px rgba(20,45,75,.08)}
+.lace{height:14px;background:radial-gradient(circle at 7px 0,transparent 6px,var(--accent-soft) 7px) 0 0/14px 14px}
+.head{position:relative;display:flex;align-items:center;gap:16px;min-height:150px;padding:14px 20px;overflow:hidden;background:linear-gradient(var(--head-a),var(--head-b))}
+.head::after{content:"";position:absolute;inset:0 0 0 38%;background:url(assets/web/backgrounds/sanrio-pink.jpg) center/cover;-webkit-mask:linear-gradient(90deg,transparent,#000 40%);mask:linear-gradient(90deg,transparent,#000 40%);opacity:.22}
+:root[data-theme="night"] .head::after{opacity:.12}
+.logo{position:relative;z-index:1;margin:0;font:400 clamp(34px,7vw,58px)/1 "Mochiy Pop One","Zen Maru Gothic",sans-serif;letter-spacing:1px;-webkit-text-stroke:5px var(--surface);paint-order:stroke fill;text-shadow:3px 3px 0 var(--accent-soft)}
+.logo i{font-style:normal}.logo i:nth-child(4n+1){color:#3c8ec4}.logo i:nth-child(4n+2){color:#5cc3e8}.logo i:nth-child(4n+3){color:#ff7eb6}.logo i:nth-child(4n){color:#f4b042}
+.tag{position:relative;z-index:1;margin:6px 0 0;color:var(--tag-text);font-weight:700}
+.ws-pill{display:inline-flex;align-items:center;gap:6px;margin-top:6px;padding:2px 8px;border:2px solid var(--border);background:var(--surface);font-size:12px;font-weight:700;color:var(--text);position:relative;z-index:1}
 .ws-pill::before{content:"";width:8px;height:8px;background:#46d38a}
 .ws-pill[data-state="connecting"]::before{background:#f59f00}
 .ws-pill[data-state="offline"]::before{background:#e0315c}
 .ws-pill[hidden]{display:none}
 .head .sticker{position:relative;z-index:1;margin-left:auto;width:120px}
-.tabs{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 18px;margin:0;padding:10px 12px;list-style:none;border-bottom:2px dashed var(--line);background:repeating-linear-gradient(90deg,var(--yel) 0 14px,var(--paper) 14px 28px)}
-.tabs a{display:inline-block;padding:2px 6px;text-decoration:none;font:400 17px "Mochiy Pop One","Zen Maru Gothic",sans-serif;color:#3ea7cf;text-shadow:1px 1px 0 #fff}
-.tabs a[aria-current]{background:#f4679f;color:#fff;text-shadow:none}
+.tabs{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 18px;margin:0;padding:10px 12px;list-style:none;border-bottom:2px dashed var(--border);background:repeating-linear-gradient(90deg,var(--accent-soft) 0 14px,var(--surface) 14px 28px)}
+.tabs a{display:inline-block;padding:2px 6px;text-decoration:none;font:400 17px "Mochiy Pop One","Zen Maru Gothic",sans-serif;color:var(--tab-text);text-shadow:1px 1px 0 var(--surface)}
+.tabs a[aria-current]{background:var(--accent);color:var(--btn-text);text-shadow:none}
 .cols{display:grid;grid-template-columns:200px 1fr 210px;gap:14px;padding:14px}
-.box{margin:0 0 14px;border:2px solid var(--line);border-radius:0;overflow:hidden;background:var(--paper)}
-.box h2{margin:0;padding:3px 10px;font:400 15px "Mochiy Pop One","Zen Maru Gothic",sans-serif;color:#fff;background:repeating-linear-gradient(90deg,#f4679f 0 10px,#f9a0c3 10px 20px);text-shadow:1px 1px 0 #c23f78}
-.box.blue h2{background:repeating-linear-gradient(90deg,#6cc8c4 0 10px,#9adbd8 10px 20px);text-shadow:1px 1px 0 #3c9894}
-.box.lav h2{background:repeating-linear-gradient(90deg,#b79af0 0 10px,#d3c0f7 10px 20px);text-shadow:1px 1px 0 #7d5ec4}
-.in{padding:10px}.in p{margin:0 0 8px}.note{font-size:12px;opacity:.75}
-.chip{display:inline-block;padding:0 7px;border-radius:0;background:var(--lav);font-size:11px;font-weight:700}
-.gingham{background:repeating-linear-gradient(0deg,#ffffff66 0 8px,transparent 8px 16px),repeating-linear-gradient(90deg,#ffffff66 0 8px,transparent 8px 16px),var(--pinkl)}
-.avatar{width:120px;margin:0 auto 8px;padding:8px;border:2px solid var(--line);border-radius:0}
+.box{margin:0 0 14px;border:2px solid var(--border);border-radius:0;overflow:hidden;background:var(--surface)}
+.box h2,.box-hd{margin:0;padding:4px 10px;font:400 15px "Mochiy Pop One","Zen Maru Gothic",sans-serif;color:var(--btn-text);background:repeating-linear-gradient(90deg,var(--accent) 0 10px,color-mix(in srgb,var(--accent) 82%,var(--surface)) 10px 20px)}
+.box.blue h2{background:repeating-linear-gradient(90deg,#2d7e8a 0 10px,#4198a5 10px 20px);color:#ffffff}
+.box.lav h2{background:repeating-linear-gradient(90deg,#3b6fa3 0 10px,#5688ba 10px 20px);color:#ffffff}
+.in{padding:10px}.in p{margin:0 0 8px}.note{font-size:12px;opacity:.82}
+.chip{display:inline-block;padding:0 7px;border-radius:0;background:var(--accent-soft);color:var(--text);font-size:11px;font-weight:700}
+.gingham{background:repeating-linear-gradient(0deg,#ffffff2e 0 8px,transparent 8px 16px),repeating-linear-gradient(90deg,#ffffff2e 0 8px,transparent 8px 16px),var(--accent-soft)}
+.avatar{width:120px;margin:0 auto 8px;padding:8px;border:2px solid var(--border);border-radius:0}
 .hello{display:flex;gap:14px;align-items:center}.hello img{width:130px;flex:none}
 .hello .wc{width:210px;margin-bottom:6px}
-.bulletin{margin-top:10px;padding:8px 10px;border:2px dashed #ffa94d}
-.news{overflow:hidden;white-space:nowrap;border-block:2px dotted var(--line);background:var(--yel);padding:3px 0}
+.bulletin{margin-top:10px;padding:8px 10px;border:2px dashed var(--accent)}
+.news{overflow:hidden;white-space:nowrap;border-block:2px dotted var(--border);background:var(--accent-soft);color:var(--text);padding:3px 0}
 .news span{display:inline-block;padding-left:100%;animation:run 26s linear infinite}
 @keyframes run{to{transform:translateX(-100%)}}
 .plaza{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding:10px}
-.game{position:relative;display:block;aspect-ratio:1;border:3px solid #fff;border-radius:0;overflow:hidden;box-shadow:0 0 0 2px var(--line);text-decoration:none;color:#fff}
+.game{position:relative;display:block;aspect-ratio:1;border:3px solid var(--surface);border-radius:0;overflow:hidden;box-shadow:0 0 0 2px var(--border);text-decoration:none;color:#fff}
 .game img{width:100%;height:100%;object-fit:cover}
-.game b{position:absolute;inset:auto 0 0;padding:14px 6px 4px;text-align:center;font:400 13px "Mochiy Pop One",sans-serif;text-shadow:0 0 4px #b23c77,1px 1px 0 #b23c77;background:linear-gradient(transparent,#ff5fa588)}
-.feed{margin:0;padding:0;list-style:none}.feed li{display:flex;gap:10px;align-items:center;padding:7px 10px;border-top:1px dotted var(--line)}.feed li:first-child{border:0}.feed img{width:44px;height:44px;object-fit:contain;flex:none}
+.game b{position:absolute;inset:auto 0 0;padding:14px 6px 4px;text-align:center;font:400 13px "Mochiy Pop One",sans-serif;text-shadow:0 1px 3px #0c2238;background:linear-gradient(transparent,rgba(15,35,60,.82))}
+.feed{margin:0;padding:0;list-style:none}.feed li{display:flex;gap:10px;align-items:center;padding:7px 10px;border-top:1px dotted var(--border)}.feed li:first-child{border:0}.feed img{width:44px;height:44px;object-fit:contain;flex:none}
 .people{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:10px;text-align:center;font-size:13px}
-.people div{padding:6px;border-radius:0;background:var(--lav)}.people img{height:64px;margin:0 auto 2px;object-fit:contain}
-.list{margin:0;padding:6px 10px;list-style:none}.list li{padding:3px 0;border-bottom:1px dotted var(--line)}.list li:last-child{border:0}
+.people div{padding:6px;border-radius:0;background:var(--accent-soft);color:var(--text)}.people img{height:64px;margin:0 auto 2px;object-fit:contain}
+.list{margin:0;padding:6px 10px;list-style:none}.list li{padding:3px 0;border-bottom:1px dotted var(--border)}.list li:last-child{border:0}
 .dot{display:inline-block;width:9px;height:9px;margin-right:6px;border-radius:0;background:#46d38a;box-shadow:0 0 0 2px var(--mint)}
-.cal{width:100%;border-collapse:collapse;text-align:center;font-size:12px}.cal th{background:var(--mint)}.cal td{padding:2px}.cal .today{background:var(--pink);color:#fff;border-radius:0}
-.menu a{display:block;padding:4px 10px;border-bottom:1px solid var(--pinkl);text-decoration:none;background:linear-gradient(#fffaf0,#fde9c9)}
-.menu a{border-left:6px solid var(--pink)}
-.soon{display:none}#view h2.t{margin:0}#view .in{padding:12px}#view input,#view textarea,#view select,#view button{font:inherit;border:2px solid var(--line);border-radius:0;padding:4px 8px;background:#fff;color:#4b2a40}#view button,.btn{cursor:pointer;background:#f4679f;color:#fff;border-color:#c23f78;box-shadow:inset 0 -3px 0 #c23f78}#view button.alt{background:#6cc8c4;border-color:#3c9894;box-shadow:inset 0 -3px 0 #3c9894}#view button.sm{padding:1px 6px;font-size:12px}#view .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0}#view .card{border:2px solid var(--line);padding:8px;margin:8px 0;background:var(--paper)}#view .err{color:#c0204f;font-weight:700}#view img.av{width:48px;height:48px;object-fit:contain;border:2px solid var(--line);background:#fff;flex:none}#board{position:relative;margin:8px auto;border:3px solid #f4679f;background:#fff;touch-action:none;overflow:hidden}.pc{position:absolute;cursor:grab;box-shadow:0 0 0 1px #0004}.pc.d{cursor:default;box-shadow:none}.thumbs{display:flex;flex-wrap:wrap;gap:6px}.thumbs img{width:72px;height:72px;object-fit:cover;border:3px solid #fff;box-shadow:0 0 0 2px var(--line);cursor:pointer}.thumbs img.sel{box-shadow:0 0 0 3px #f4679f}
+.cal{width:100%;border-collapse:collapse;text-align:center;font-size:12px}.cal th{background:var(--accent-soft);color:var(--text)}.cal td{padding:2px}.cal .today{background:var(--accent);color:var(--btn-text);border-radius:0}
+.menu a{display:block;padding:4px 10px;border-bottom:1px solid var(--border);text-decoration:none;background:linear-gradient(var(--surface),var(--accent-soft));color:var(--link)}
+.menu a{border-left:6px solid var(--accent)}
+.soon{display:none}#view h2.t{margin:0}#view .in{padding:12px}#view input,#view textarea,#view select,#view button{font:inherit;border:2px solid var(--border);border-radius:0;padding:4px 8px;background:var(--surface);color:var(--text)}#view button,.btn{cursor:pointer;background:var(--accent);color:var(--btn-text);border-color:var(--accent-dark);box-shadow:inset 0 -3px 0 var(--accent-dark)}#view button.alt{background:var(--accent-soft);color:var(--text);border-color:var(--border);box-shadow:inset 0 -3px 0 var(--border)}#view button.sm{padding:1px 6px;font-size:12px}#view .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0}#view .card{border:2px solid var(--border);padding:8px;margin:8px 0;background:var(--surface);color:var(--text)}#view .err{color:#c0204f;font-weight:700}#view img.av{width:48px;height:48px;object-fit:contain;border:2px solid var(--border);background:var(--surface);flex:none}#board{position:relative;margin:8px auto;border:3px solid var(--accent);background:var(--surface);touch-action:none;overflow:hidden}.pc{position:absolute;cursor:grab;box-shadow:0 0 0 1px #0004}.pc.d{cursor:default;box-shadow:none}.thumbs{display:flex;flex-wrap:wrap;gap:6px}.thumbs img{width:72px;height:72px;object-fit:cover;border:3px solid var(--surface);box-shadow:0 0 0 2px var(--border);cursor:pointer}.thumbs img.sel{box-shadow:0 0 0 3px var(--accent)}
+.profile-themed{background:var(--bg);color:var(--text)}
+.swatches{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.swatch{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border:2px solid var(--border);background:var(--surface);color:var(--text);cursor:pointer;font-size:13px;font-weight:700;box-shadow:none !important}
+.swatch i{display:inline-block;width:16px;height:16px;border:1px solid #0004}
+.swatch.sel{outline:3px solid var(--accent);outline-offset:1px}
 body[data-view="soon"] .home{display:none}body[data-view="soon"] .soon{display:block}
-footer{padding:14px;text-align:center;font-size:12px;border-top:2px dashed var(--line);background:var(--pinkl)}
+footer{padding:14px;text-align:center;font-size:12px;border-top:2px dashed var(--border);background:var(--accent-soft);color:var(--text)}
 :focus-visible{outline:3px solid #4bb8e0;outline-offset:2px}
 @media (max-width:860px){.cols{grid-template-columns:1fr}.head .sticker{display:none}.plaza{grid-template-columns:repeat(2,1fr)}.people{grid-template-columns:repeat(2,1fr)}.hello{flex-direction:column;text-align:center}}
 @media (prefers-reduced-motion:reduce){.news span{animation:none;padding-left:0;white-space:normal}}
@@ -107,6 +112,8 @@ footer{padding:14px;text-align:center;font-size:12px;border-top:2px dashed var(-
   .modal,[role="dialog"],.dialog,.popup{max-width:calc(100vw - 24px) !important;max-height:calc(100dvh - 24px) !important;overflow:auto;box-sizing:border-box}
 }
 </style>
+<!--HWM_THEME-->
+<script src="theme.js"></script>
 </head>
 <body data-view="home">
 <div class="page">
@@ -121,9 +128,9 @@ footer{padding:14px;text-align:center;font-size:12px;border-top:2px dashed var(-
 
 <main class="cols">
  <aside>
-  <section class="box"><h2>My corner</h2><div class="in gingham" style="text-align:center">
-    <img class="avatar" src="assets/web/stickers/melody.png" alt="Sample avatar" style="background:var(--paper)">
-    <p style="margin:0"><b>Welcome, visitor!</b></p><p class="note" style="margin:0">Your own page opens with accounts in Phase 2.</p></div></section>
+  <section class="box" id="my-corner"><h2>My corner</h2><div class="in gingham" style="text-align:center" id="my-corner-body">
+    <img class="avatar" src="assets/web/stickers/melody.png" alt="Sample avatar" style="background:var(--surface)">
+    <p style="margin:0"><b>Welcome, visitor!</b></p><p class="note" style="margin:0"><a href="#my-space">Sign in or create your page</a></p></div></section>
   <section class="box blue"><h2>Calendar</h2><div class="in"><table class="cal" id="cal"></table></div></section>
   <section class="box lav"><h2>Online friends</h2><ul class="list home">
     <li><span class="dot"></span>Strawberry Kitty</li><li><span class="dot"></span>Keroppi</li><li><span class="dot"></span>Tuxedosam</li></ul>

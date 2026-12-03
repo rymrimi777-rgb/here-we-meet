@@ -13,18 +13,28 @@ function connect(){if(!me){setWsStatus("offline");return}if(ws&&(ws.readyState==
  sock.onerror=()=>{if(ws===sock)setWsStatus("offline")};
  sock.onclose=()=>{if(ws===sock)ws=null;if(me){setWsStatus("offline");clearTimeout(wsTimer);wsTimer=setTimeout(connect,wsRetry);wsRetry=Math.min(5000,Math.round(wsRetry*1.5))}}}
 function send(o){if(!ws||ws.readyState!==1){note("Not connected — reconnecting...",1);return false}try{ws.send(JSON.stringify(o));return true}catch{note("Failed to send message",1);return false}}
-async function who(){me=(await (await fetch("/api/me")).json()).me;if(me)connect();else setWsStatus("offline");const c=$(".cal");return me}
+function applyViewerTheme(){
+  const cfg=me?{preset:me.theme_preset||"calm-blue",color:me.theme_color||"#2d76a8",mode:me.theme_mode==="night"?"night":"day"}:HWMTheme.DEFAULT_THEME;
+  HWMTheme.apply(cfg);
+  if(me)HWMTheme.cacheTheme(cfg);
+  const mc=$("#my-corner-body");
+  if(mc){
+    mc.innerHTML=me?`<img class="avatar" src="${esc(me.avatar.startsWith("/")?me.avatar:A+me.avatar)}" alt="" style="background:var(--surface)"><p style="margin:0"><b>${esc(me.name)}</b></p><p class="note" style="margin:4px 0 0"><a href="#customize">Theme &amp; Settings</a></p>`:`<img class="avatar" src="${A}stickers/melody.png" alt="" style="background:var(--surface)"><p style="margin:0"><b>Welcome, visitor!</b></p><p class="note" style="margin:0"><a href="#my-space">Log in or create a page</a></p>`;
+  }
+}
+async function who(){me=(await (await fetch("/api/me")).json()).me;applyViewerTheme();if(me)connect();else setWsStatus("offline");const c=$(".cal");return me}
 function gate(){V().innerHTML=`<h2 class="t box">Come on in</h2><div class="in"><p>Log in or make a new page. Names are 3-16 letters, numbers, _ or -.</p><div class="row"><input id="gn" placeholder="Your name" autocomplete="username" maxlength="16"><input id="gp" type="password" placeholder="Password (6+)" autocomplete="current-password"></div><div class="row"><button id="gl">Log in</button><button class="alt" id="gr">Create my page</button></div><p class="err" id="ge"></p></div>`;
  for(const [id,u] of [["gl","login"],["gr","register"]])$("#"+id).onclick=async()=>{try{await api(u,"POST",{name:$("#gn").value,pass:$("#gp").value});await who();reroute()}catch(e){$("#ge").textContent=e.message}}}
-const hd=t=>`<h2 class="t" style="margin:0;padding:3px 10px;font:400 15px 'Mochiy Pop One',sans-serif;color:#fff;background:repeating-linear-gradient(90deg,#f4679f 0 10px,#f9a0c3 10px 20px)">${t}</h2>`;
+const hd=t=>`<h2 class="t box-hd">${t}</h2>`;
 const ago=t=>new Date(t).toLocaleString("en",{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"});
 async function show(k,arg){await who();onMsg={};if(!me){return gate()}
  const m={"my-space":()=>profile(me.name),user:()=>profile(arg),community,friends,messages:()=>messages(arg),guestbook:()=>profile(me.name),customize,"game-plaza":plaza,gallery,diary,"gaming-profile":()=>gamingProfile(arg||me.name),achievements}[k];(m||(()=>V().innerHTML="<div class='in'>Coming soon.</div>"))()}
-async function profile(name){const u=await api("user/"+encodeURIComponent(name)),mine=u.id===me.id;
- V().innerHTML=hd(esc(u.name)+"'s page")+`<div class="in" style="color:${esc(u.color)};${u.bg?`background:url(${A+esc(u.bg)}) center/cover`:""}"><div class="row card"><img class="av" src="${A+esc(u.avatar)}" alt=""><div><b>${esc(u.name)}</b> <span class="chip">${u.online?"online":"offline"}</span><p style="margin:0;color:#4b2a40">${esc(u.bio)||"No bio yet."}</p></div></div>
- <div class="card" style="color:#4b2a40"><b>Best scores</b> ${u.best.map(b=>esc(b.game)+": "+b.s).join(" | ")||"none yet"}</div>
- <div class="row">${mine?`<a class="btn" href="#customize" style="padding:2px 10px;text-decoration:none;color:#fff;background:#f4679f">Customize</a>`:`<button id="fr">${{none:"Add friend",sent:"Request sent",received:"Accept request",friends:"Friends"}[u.friend]}</button><a href="#messages/${esc(u.name)}">Message</a><button class="sm alt" id="bl">Block</button><button class="sm alt" id="rp">Report</button>`}<a href="#gaming-profile/${esc(u.name)}">Gaming profile & badges</a></div>
- <div class="card" style="color:#4b2a40"><b>Guestbook</b><div class="row"><input id="gt" maxlength="200" placeholder="Leave a note" style="flex:1"><button id="gs">Sign</button></div>${u.guestbook.map(g=>`<div class="row"><img class="av" style="width:32px;height:32px" src="${A+esc(g.avatar)}" alt=""><span><b>${esc(g.name)}</b> ${esc(g.text)} <small>${ago(g.ts)}</small></span></div>`).join("")||"<p>Nobody has signed yet.</p>"}</div></div>`;
+function ownerThemeStyle(u){const built=HWMTheme.build(u.theme_color||u.color||"#2d76a8",u.theme_mode||"day");return Object.entries(built.vars).map(([k,v])=>`${k}:${v}`).join(";")}
+async function profile(name){const u=await api("user/"+encodeURIComponent(name)),mine=u.id===me.id,tStyle=ownerThemeStyle(u);
+ V().innerHTML=`<div style="${tStyle}">${hd(esc(u.name)+"'s page")}<div class="in profile-themed" style="${u.bg?`background:url(${A+esc(u.bg)}) center/cover`:""}"><div class="row card"><img class="av" src="${esc(u.avatar.startsWith("/")?u.avatar:A+u.avatar)}" alt=""><div><b>${esc(u.name)}</b> <span class="chip">${u.online?"online":"offline"}</span><p style="margin:0">${esc(u.bio)||"No bio yet."}</p></div></div>
+ <div class="card"><b>Best scores</b> ${u.best.map(b=>esc(b.game)+": "+b.s).join(" | ")||"none yet"}</div>
+ <div class="row">${mine?`<a class="btn" href="#customize" style="padding:4px 12px;text-decoration:none">Settings &amp; Customize</a>`:`<button id="fr">${{none:"Add friend",sent:"Request sent",received:"Accept request",friends:"Friends"}[u.friend]}</button><a href="#messages/${esc(u.name)}">Message</a><button class="sm alt" id="bl">Block</button><button class="sm alt" id="rp">Report</button>`}<a href="#gaming-profile/${esc(u.name)}">Gaming profile &amp; badges</a></div>
+ <div class="card"><b>Guestbook</b><div class="row"><input id="gt" maxlength="200" placeholder="Leave a note" style="flex:1"><button id="gs">Sign</button></div>${u.guestbook.map(g=>`<div class="row"><img class="av" style="width:32px;height:32px" src="${esc(g.avatar.startsWith("/")?g.avatar:A+g.avatar)}" alt=""><span><b>${esc(g.name)}</b> ${esc(g.text)} <small>${ago(g.ts)}</small></span></div>`).join("")||"<p>Nobody has signed yet.</p>"}</div></div></div>`;
  if(!mine){$("#fr").onclick=async()=>{await api("friends/"+u.name,"POST");profile(name)};$("#bl").onclick=async()=>{if(confirm("Block "+u.name+"?")){await api("block/"+u.name,"POST");location.hash="#community"}};$("#rp").onclick=async()=>{const r=prompt("What is wrong?");if(r){await api("report","POST",{target:"user:"+u.name,reason:r});note("Thanks, we got your report")}}}
  $("#gs").onclick=async()=>{await api("guestbook/"+u.name,"POST",{text:$("#gt").value});profile(name)}}
 async function community(){const [ps,us]=await Promise.all([api("posts"),api("users")]);
@@ -46,10 +56,27 @@ async function messages(to){const inbox=await api("inbox"),fr=(await api("friend
  onMsg.dm=m=>{if(m.from===to||m.mine){$("#mb").insertAdjacentHTML("beforeend",line({mine:m.mine,text:m.text}));$("#mb").scrollTop=1e9}else note("New message from "+m.from)}}
 const MAN=fetch(A+"manifest.json").then(r=>r.json());
 async function customize(){const man=await MAN,u=me;
- V().innerHTML=hd("Customize")+`<div class="in"><b>Avatar</b><div class="thumbs" id="av">${man.stickers.map(s=>`<img src="${A+esc(s)}" data-v="${esc(s)}" class="${u.avatar===s?"sel":""}" alt="${esc(s)}">`).join("")}</div><b>Background</b><div class="thumbs" id="bgs"><img src="${A}stickers/melody.png" data-v="" alt="none" style="object-fit:contain"> ${man.backgrounds.filter(b=>!b.endsWith(".gif")).map(s=>`<img src="${A+esc(s)}" data-v="${esc(s)}" class="${u.bg===s?"sel":""}" alt="">`).join("")}</div>
- <div class="row"><label>Text color <input id="cc" type="color" value="${u.color}"></label></div><div class="row"><textarea id="cb" rows="3" maxlength="300" style="width:100%" placeholder="About me">${esc(u.bio)}</textarea></div><button id="cs">Save my page</button></div>`;
+ let tc=HWMTheme.normHex(u.theme_color||u.color||"#2d76a8"),tm=u.theme_mode==="night"?"night":"day",tp=u.theme_preset||"calm-blue";
+ V().innerHTML=hd("Theme &amp; Customize")+`<div class="in">
+ <div class="card"><b>Theme mode</b><div class="row"><button type="button" id="tm-day" class="${tm==="day"?"":"alt"}">Day (Pastel)</button><button type="button" id="tm-night" class="${tm==="night"?"":"alt"}">Night (Deep Navy)</button></div>
+ <b>Preset palettes</b><div class="swatches" id="pal">${HWMTheme.PRESETS.map(p=>`<button type="button" class="swatch ${tp===p.id?"sel":""}" data-preset="${esc(p.id)}" data-color="${esc(p.color)}"><i style="background:${esc(p.color)}"></i>${esc(p.name)}</button>`).join("")}</div>
+ <div class="row"><label>Custom accent <input id="cc" type="color" value="${esc(tc)}"></label><span class="chip" id="wcag-info"></span></div></div>
+ <b>Avatar</b><div class="thumbs" id="av">${man.stickers.map(s=>`<img src="${A+esc(s)}" data-v="${esc(s)}" class="${u.avatar===s?"sel":""}" alt="${esc(s)}">`).join("")}</div><b>Background</b><div class="thumbs" id="bgs"><img src="${A}stickers/melody.png" data-v="" alt="none" style="object-fit:contain"> ${man.backgrounds.filter(b=>!b.endsWith(".gif")).map(s=>`<img src="${A+esc(s)}" data-v="${esc(s)}" class="${u.bg===s?"sel":""}" alt="">`).join("")}</div>
+ <div class="row"><textarea id="cb" rows="3" maxlength="300" style="width:100%" placeholder="About me">${esc(u.bio)}</textarea></div><button id="cs">Save my page &amp; theme</button></div>`;
+ const preview=()=>{
+   const built=HWMTheme.apply({preset:tp,color:tc,mode:tm});
+   $("#tm-day").className=tm==="day"?"":"alt";$("#tm-night").className=tm==="night"?"":"alt";
+   $("#tm-day").setAttribute("aria-pressed",String(tm==="day"));$("#tm-night").setAttribute("aria-pressed",String(tm==="night"));
+   $("#cc").value=tc;
+   V().querySelectorAll("#pal .swatch").forEach(b=>b.classList.toggle("sel",b.dataset.preset===tp));
+   if(built)$("#wcag-info").textContent=`WCAG AA ✓ Text ${built.textContrast}:1 · Accent ${built.accentContrast}:1`;
+ };
+ preview();
+ $("#tm-day").onclick=()=>{tm="day";preview()};$("#tm-night").onclick=()=>{tm="night";preview()};
+ $("#pal").onclick=e=>{const b=e.target.closest("[data-preset]");if(!b)return;tp=b.dataset.preset;tc=b.dataset.color;preview()};
+ $("#cc").oninput=e=>{tp="custom";tc=e.target.value;preview()};
  let av=u.avatar,bg=u.bg;for(const [id,set] of [["av",v=>av=v],["bgs",v=>bg=v]])$("#"+id).onclick=e=>{const v=e.target.dataset?.v;if(v===undefined)return;set(v);[...$("#"+id).children].forEach(c=>c.classList.toggle("sel",c===e.target))};
- $("#cs").onclick=async()=>{await api("me","PUT",{avatar:av,bg,color:$("#cc").value,bio:$("#cb").value});await who();note("Saved!");location.hash="#my-space"}}
+ $("#cs").onclick=async()=>{await api("me","PUT",{avatar:av,bg,color:tc,theme_color:tc,theme_mode:tm,theme_preset:tp,bio:$("#cb").value});await who();note("Saved!");location.hash="#my-space"}}
 async function gallery(){const man=await MAN;V().innerHTML=hd("Gallery")+`<div class="in"><p>Artwork shared from coloring rooms will land here. For now: the original template shelf.</p><div class="thumbs">${man.coloring.map(c=>`<img src="${A+c}" alt="">`).join("")}</div></div>`}
 function diary(){V().innerHTML=hd("Diary")+`<div class="in">The diary is not built yet. Posts in Community work in the meantime.</div>`}
 // ---------- Game Plaza ----------
