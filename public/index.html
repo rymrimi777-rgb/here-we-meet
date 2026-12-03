@@ -83,6 +83,32 @@ a{color:var(--link)}img{max-width:100%;display:block}
 .friends-backdrop{display:none}
 #avatar-crop-wrap{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:8px 0}
 #avatar-preview{width:128px;height:128px;border:2px solid var(--border);background:var(--surface);touch-action:none}
+.chess-wrap{display:flex;flex-direction:column;gap:10px}
+.chess-hud{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+.chess-frame{max-width:460px;width:100%;margin:0 auto;padding:8px;border:4px solid #b5185c;background:#f22f84;box-shadow:0 4px 12px rgba(0,0,0,.18);user-select:none}
+.chess-ranks,.chess-files{display:grid;color:#fff;font:700 12px/1 "Zen Maru Gothic",sans-serif;text-align:center}
+.chess-files{grid-template-columns:18px repeat(8,1fr) 18px;padding:3px 0}
+.chess-mid{display:grid;grid-template-columns:18px 1fr 18px;align-items:stretch}
+.chess-ranks{grid-template-rows:repeat(8,1fr);align-items:center}
+.chess-grid{display:grid;grid-template-columns:repeat(8,1fr);aspect-ratio:1;border:2px solid #0006;touch-action:none;position:relative}
+.chess-sq{position:relative;display:flex;align-items:center;justify-content:center;aspect-ratio:1;cursor:pointer;padding:0;border:0 !important;background:transparent;box-shadow:none !important;min-height:0 !important}
+.chess-sq img{width:88%;height:88%;object-fit:contain;pointer-events:none;filter:drop-shadow(0 1px 2px rgba(0,0,0,.35))}
+.chess-glyph{font-size:clamp(20px,5.5vw,36px);line-height:1;pointer-events:none}
+.chess-glyph.w{color:#fff;text-shadow:0 0 2px #111,0 1px 2px #000}
+.chess-glyph.b{color:#151218;text-shadow:0 0 2px #fff}
+.chess-sq.sel{outline:3px solid #22b8cf;outline-offset:-3px;z-index:2}
+.chess-sq.last::after{content:"";position:absolute;inset:0;background:rgba(255,212,59,.36);pointer-events:none}
+.chess-sq.chk{box-shadow:inset 0 0 0 4px #ff2a55 !important}
+.chess-dot{position:absolute;width:28%;height:28%;border-radius:50%;background:rgba(25,180,165,.78);border:2px solid #fff;pointer-events:none;z-index:3}
+.chess-ring{position:absolute;inset:6%;border-radius:50%;border:3px solid rgba(25,180,165,.9);pointer-events:none;z-index:3}
+.chess-cap{display:flex;flex-wrap:wrap;gap:3px;min-height:24px;align-items:center}
+.chess-cap img{width:22px;height:22px;object-fit:contain}
+.chess-moves{max-height:110px;overflow-y:auto;font-size:13px;padding:6px 8px;border:2px solid var(--border);background:var(--surface);display:flex;flex-wrap:wrap;gap:4px 10px}
+.chess-ghost{position:fixed;width:54px;height:54px;pointer-events:none;z-index:99;transform:translate(-50%,-50%);display:flex;align-items:center;justify-content:center}
+.chess-ghost img{width:100%;height:100%;object-fit:contain}
+.chess-promo{position:fixed;inset:0;z-index:80;background:rgba(10,20,35,.55);display:flex;align-items:center;justify-content:center;padding:12px}
+.chess-promo .card{max-width:340px;width:100%;text-align:center}
+.chess-warn{padding:4px 8px;background:#ffe0e9;color:#8c1133;border:2px solid #e0315c;font-weight:700;font-size:13px}
 body[data-view="soon"] .home{display:none}body[data-view="soon"] .soon{display:block}
 footer{padding:14px;text-align:center;font-size:12px;border-top:2px dashed var(--border);background:var(--accent-soft);color:var(--text)}
 :focus-visible{outline:3px solid #4bb8e0;outline-offset:2px}
@@ -129,8 +155,8 @@ footer{padding:14px;text-align:center;font-size:12px;border-top:2px dashed var(-
   #view input[type="checkbox"],#view input[type="radio"]{width:22px;height:22px;min-height:0;vertical-align:middle}
   #view input[type="color"]{min-width:60px;min-height:44px;padding:2px}
   #view input[type="range"]{width:100%;min-height:36px}
-  #view button:not([data-spot]),#view .btn,#view .row>a{min-height:44px;padding:10px 14px;font-size:15px;display:inline-flex;align-items:center;justify-content:center;text-align:center;box-sizing:border-box}
-  #view .row>button:not([data-spot]),#view .row>.btn,#view .row>a{width:100%}
+  #view button:not([data-spot]):not(.chess-sq),#view .btn,#view .row>a{min-height:44px;padding:10px 14px;font-size:15px;display:inline-flex;align-items:center;justify-content:center;text-align:center;box-sizing:border-box}
+  #view .row>button:not([data-spot]):not(.chess-sq),#view .row>.btn,#view .row>a{width:100%}
   #view button.sm{padding:10px 12px;font-size:14px}
   #diff{grid-template-columns:minmax(0,1fr) !important;gap:12px !important}
   #diff button[data-spot]{width:40px !important;height:40px !important;min-height:40px !important;padding:0 !important}
@@ -178,7 +204,8 @@ footer{padding:14px;text-align:center;font-size:12px;border-top:2px dashed var(-
      <a class="game" href="#game-plaza"><img src="assets/web/games/jelly.jpg" alt=""><b>Coloring Room</b></a>
      <a class="game" href="#game-plaza"><img src="assets/web/games/rocket.jpg" alt=""><b>Memory Match</b></a>
      <a class="game" href="#game-plaza"><img src="assets/web/games/plane.jpg" alt=""><b>Find the Difference</b></a>
-     <a class="game" href="#game-plaza"><img src="assets/web/games/poster.jpg" alt=""><b>Quiz Room</b></a></div>
+     <a class="game" href="#game-plaza"><img src="assets/web/games/poster.jpg" alt=""><b>Quiz Room</b></a>
+     <a class="game" href="#game-plaza"><img src="assets/chess/pieces/wK.png" alt="" style="object-fit:contain;background:#ffc4e1;padding:10px"><b>Chess Room</b></a></div>
      <p class="note in" style="margin:0">Live room counts appear once the multiplayer server is running.</p></section>
 
    <section class="box lav"><h2>Community activity</h2><ul class="feed">
@@ -224,6 +251,7 @@ addEventListener("hashchange",route);route();window.reroute=route;
  for(let i=1;i<=n;i++){if((first+i-1)%7===0&&i>1)h+="</tr><tr>";h+=i===d.getDate()?'<td><span class="today">'+i+"</span></td>":"<td>"+i+"</td>"}
  cal.innerHTML=h+"</tr>"})();
 </script>
+<script src="chess-pieces.config.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

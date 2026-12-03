@@ -1,6 +1,6 @@
 // HWM phases 2-5: social platform, six game modes, multiplayer, achievements and hardening
 const express=require("express"),fs=require("fs"),path=require("path"),crypto=require("crypto"),http=require("http");
-const {DatabaseSync}=require("node:sqlite"),{WebSocketServer}=require("ws");
+const {DatabaseSync}=require("node:sqlite"),{WebSocketServer}=require("ws"),{Chess}=require("chess.js");
 const dbPath=process.env.DATABASE_PATH||path.join(__dirname,"hwm.db");
 fs.mkdirSync(path.dirname(dbPath),{recursive:true});
 const uploadsDir=process.env.UPLOADS_DIR||path.join(path.dirname(dbPath),"uploads");
@@ -140,7 +140,7 @@ app.get("/api/messages/:name",need,(req,res)=>{const u=one("SELECT id,avatar FRO
  res.json(q("SELECT a=? mine,text,ts FROM msgs WHERE (a=? AND b=?) OR (a=? AND b=?) ORDER BY id DESC LIMIT 60",req.me.id,req.me.id,u.id,u.id,req.me.id).reverse().map(m=>({...m,avatar:m.mine?req.me.avatar:u.avatar})))});
 app.get("/api/inbox",need,(req,res)=>res.json(q("SELECT u.name,u.avatar,COUNT(*) unread FROM msgs m JOIN users u ON u.id=m.a WHERE m.b=? AND m.read=0 GROUP BY u.id",req.me.id)));
 // ---- gaming profiles, achievements and score history ----
-const ACHIEVEMENTS=[["first-room","Room host","Create your first game room."],["first-win","First victory","Finish a game."],["puzzle-fan","Puzzle fan","Finish 3 games."],["social-player","Social player","Play a game with another person."]];
+const ACHIEVEMENTS=[["first-room","Room host","Create your first game room."],["first-win","First victory","Finish a game."],["puzzle-fan","Puzzle fan","Finish 3 games."],["social-player","Social player","Play a game with another person."],["chess-win","Chess champion","Win a Chess Room match."]];
 function award(uid,key){run("INSERT OR IGNORE INTO achievements(uid,key,earned) VALUES(?,?,?)",uid,key,Date.now())}
 app.get("/api/gaming-profile/:name",need,(req,res)=>{const u=one("SELECT id,name,avatar FROM users WHERE name=?",req.params.name);if(!u)return res.status(404).json({error:"No such player"});const scores=q("SELECT game,MAX(score) best,COUNT(*) played FROM scores WHERE uid=? GROUP BY game ORDER BY played DESC",u.id);const recent=q("SELECT game,score,ts FROM scores WHERE uid=? ORDER BY ts DESC LIMIT 12",u.id);const achievements=q("SELECT key,earned FROM achievements WHERE uid=? ORDER BY earned DESC",u.id);res.json({user:u,scores,recent,achievements,allAchievements:ACHIEVEMENTS.map(([key,title,desc])=>({key,title,desc,earned:achievements.some(a=>a.key===key)}))})});
 app.get("/api/achievements",need,(req,res)=>res.json(ACHIEVEMENTS.map(([key,title,desc])=>({key,title,desc,earned:!!one("SELECT 1 FROM achievements WHERE uid=? AND key=?",req.me.id,key)}))));
@@ -159,7 +159,70 @@ const rooms=new Map(); // id -> {id,name,game,pub,host,players:Map(uid->{name,av
 const leaveTimers=new Map();
 const clearLeaveTimer=(rid,uid)=>{const k=rid+":"+uid,t=leaveTimers.get(k);if(t){clearTimeout(t);leaveTimers.delete(k)}};
 const hasRoomSocket=(rid,uid,except)=>{for(const w of online.get(uid)||[])if(w!==except&&w.readyState===1&&w.room===rid)return true;return false};
-const GAMES={jigsaw:"Jigsaw Puzzle",coloring:"Coloring Room",memory:"Memory Match",difference:"Find the Difference",quiz:"Quiz Room",crossword:"Crossword Puzzle"};
+const GAMES={jigsaw:"Jigsaw Puzzle",coloring:"Coloring Room",memory:"Memory Match",difference:"Find the Difference",quiz:"Quiz Room",crossword:"Crossword Puzzle",chess:"Chess Room"};
+const chessEngines=new Map();
+const chessTimers=new Map();
+function clearChessRoom(rid){chessEngines.delete(rid);const t=chessTimers.get(rid);if(t){clearInterval(t);chessTimers.delete(rid)}}
+function buildChessState(ch,meta){
+ const verbose=ch.moves({verbose:true});
+ const legalMoves={},promoSet=new Set();
+ for(const mv of verbose){
+  (legalMoves[mv.from]||= []).includes(mv.to)||legalMoves[mv.from].push(mv.to);
+  if(mv.promotion)promoSet.add(mv.from+"->"+mv.to);
+ }
+ const startCnt={p:8,r:2,n:2,b:2,q:1,k:1},curCnt={w:{p:0,r:0,n:0,b:0,q:0,k:0},b:{p:0,r:0,n:0,b:0,q:0,k:0}};
+ let checkSq=null;
+ const board=ch.board();
+ for(let r=0;r<8;r++)for(let c=0;c<8;c++){
+  const sq=board[r][c];
+  if(!sq)continue;
+  curCnt[sq.color][sq.type]++;
+  if(ch.inCheck()&&sq.type==="k"&&sq.color===ch.turn())checkSq=sq.square;
+ }
+ const captured={w:[],b:[]};
+ for(const side of ["w","b"])for(const tp of ["q","r","b","n","p"]){
+  const lost=Math.max(0,startCnt[tp]-curCnt[side][tp]);
+  for(let k=0;k<lost;k++)captured[side].push(side+tp.toUpperCase());
+ }
+ return {
+  ...meta,
+  fen:ch.fen(),
+  turn:ch.turn(),
+  moves:ch.history(),
+  legalMoves,
+  promoMoves:[...promoSet],
+  captured,
+  inCheck:ch.inCheck(),
+  checkSq,
+ };
+}
+function finishChess(r,winner,reason){
+ const st=r.state;if(!st||st.finished)return;
+ st.finished=true;st.winner=winner;st.reason=reason;st.drawOffer=null;st.rematchVotes=st.rematchVotes||[];
+ const t=chessTimers.get(r.id);if(t){clearInterval(t);chessTimers.delete(r.id)}
+ const wsScore=winner==="w"?100:winner==="draw"?50:10;
+ const bsScore=winner==="b"?100:winner==="draw"?50:10;
+ for(const [uid,sc] of [[st.whiteId,wsScore],[st.blackId,bsScore]]){
+  run("INSERT INTO scores VALUES(?,?,?,?)",uid,"chess",sc,Date.now());
+  award(uid,"first-win");award(uid,"social-player");
+  if(one("SELECT COUNT(*) n FROM scores WHERE uid=?",uid).n>=3)award(uid,"puzzle-fan");
+ }
+ if(winner==="w")award(st.whiteId,"chess-win");
+ if(winner==="b")award(st.blackId,"chess-win");
+}
+function startChessTimer(r){
+ const prev=chessTimers.get(r.id);if(prev){clearInterval(prev);chessTimers.delete(r.id)}
+ if(!r.state||!r.state.clockSec||r.state.finished)return;
+ chessTimers.set(r.id,setInterval(()=>{
+  const cur=rooms.get(r.id);if(!cur||!cur.state||cur.state.finished){clearInterval(chessTimers.get(r.id));chessTimers.delete(r.id);return}
+  const st=cur.state,now=Date.now(),dt=now-st.lastTick;st.lastTick=now;
+  st.clocks[st.turn]=Math.max(0,st.clocks[st.turn]-dt);
+  if(st.clocks[st.turn]<=0){
+   finishChess(cur,st.turn==="w"?"b":"w","timeout");
+   cast(cur,{t:"game-update",state:cur.state});
+  }
+ },1000).unref());
+}
 const code=()=>crypto.randomBytes(3).toString("hex").toUpperCase();
 const pub=r=>({id:r.id,name:r.name,game:r.game,pub:r.pub,host:r.host,started:!!r.state,players:[...r.players].map(([id,p])=>({id,...p,online:hasRoomSocket(r.id,id)}))});
 const cast=(r,o,but)=>{for(const id of r.players.keys())if(id!==but)push(id,o)};
@@ -168,7 +231,7 @@ app.get("/api/rooms",need,(req,res)=>res.json([...rooms.values()].filter(r=>r.pu
 const wss=new WebSocketServer({server:srv,path:"/ws",maxPayload:65536});
 const hb=setInterval(()=>{for(const w of wss.clients){if(!w.isAlive){w.terminate();continue}w.isAlive=false;w.ping()}},30000).unref();
 wss.on("connection",(ws,req)=>{const origin=req.headers.origin;const expectedHost=normHost(req.headers["x-forwarded-host"]||req.headers.host);if(origin){try{const u=new URL(origin);const okOrigin=normHost(u.host)===expectedHost||allowedOrigins.has(u.origin.toLowerCase())||allowedOrigins.has(normHost(u.host));if(!okOrigin)return ws.close(1008,"Origin not allowed")}catch{return ws.close(1008,"Bad origin")}}const me=who(req);if(!me)return ws.close(1008,"Please log in");ws.me=me;ws.isAlive=true;ws.on("pong",()=>{ws.isAlive=true});const set=online.get(me.id)||online.set(me.id,new Set()).get(me.id);const firstConn=!set.size;set.add(ws);if(firstConn)notifyFriendsPresence(me.id,true);
- const leave=(immediate=true)=>{const rid=ws.room;if(!rid)return;const r=rooms.get(rid);ws.room=null;if(!r)return;if(immediate){clearLeaveTimer(rid,me.id);r.players.delete(me.id);if(!r.players.size)rooms.delete(r.id);else{if(r.host===me.id)r.host=[...r.players.keys()][0];cast(r,{t:"room",room:pub(r)})}return}if(hasRoomSocket(rid,me.id,ws))return;cast(r,{t:"room",room:pub(r)});clearLeaveTimer(rid,me.id);leaveTimers.set(rid+":"+me.id,setTimeout(()=>{leaveTimers.delete(rid+":"+me.id);const cur=rooms.get(rid);if(!cur||hasRoomSocket(rid,me.id))return;cur.players.delete(me.id);if(!cur.players.size)rooms.delete(cur.id);else{if(cur.host===me.id)cur.host=[...cur.players.keys()][0];cast(cur,{t:"room",room:pub(cur)})}},15000).unref())};
+ const leave=(immediate=true)=>{const rid=ws.room;if(!rid)return;const r=rooms.get(rid);ws.room=null;if(!r)return;if(immediate){clearLeaveTimer(rid,me.id);r.players.delete(me.id);if(!r.players.size){rooms.delete(r.id);clearChessRoom(r.id)}else{if(r.host===me.id)r.host=[...r.players.keys()][0];cast(r,{t:"room",room:pub(r)})}return}if(hasRoomSocket(rid,me.id,ws))return;cast(r,{t:"room",room:pub(r)});clearLeaveTimer(rid,me.id);leaveTimers.set(rid+":"+me.id,setTimeout(()=>{leaveTimers.delete(rid+":"+me.id);const cur=rooms.get(rid);if(!cur||hasRoomSocket(rid,me.id))return;cur.players.delete(me.id);if(!cur.players.size){rooms.delete(cur.id);clearChessRoom(cur.id)}else{if(cur.host===me.id)cur.host=[...cur.players.keys()][0];cast(cur,{t:"room",room:pub(cur)})}},15000).unref())};
  ws.on("message",raw=>{let m;try{m=JSON.parse(raw)}catch{return ws.send(JSON.stringify({t:"err",text:"Invalid message format"}))}
   if(!m||typeof m!=="object")return;
   if(m.t==="dm"){const v=validateMsg(m.text,500,"Message");if(v.err)return ws.send(JSON.stringify({t:"err",text:v.err}));const u=one("SELECT id,name FROM users WHERE name=?",clean(m.to,16));if(!u)return ws.send(JSON.stringify({t:"err",text:"User not found"}));if(one("SELECT 1 FROM blocks WHERE a=? AND b=?",u.id,me.id))return ws.send(JSON.stringify({t:"err",text:"Cannot send message to this user"}));const av=one("SELECT avatar FROM users WHERE id=?",me.id)?.avatar||me.avatar;const ts=Date.now();run("INSERT INTO msgs(a,b,text,ts) VALUES(?,?,?,?)",me.id,u.id,v.text,ts);push(u.id,{t:"dm",from:me.name,avatar:av,text:v.text,ts});push(me.id,{t:"dm",from:u.name,mine:1,avatar:av,text:v.text,ts});return}
@@ -190,11 +253,65 @@ wss.on("connection",(ws,req)=>{const origin=req.headers.origin;const expectedHos
    else if(r.game==="difference"){const spotImg=/^spot-difference\/(camera|school|windmill)\.jpg$/.test(m.img)?m.img:"spot-difference/camera.jpg";r.state={t0,img:spotImg,diffImg:spotImg.replace(".jpg","-changed.png"),found:[],spots:[[.18,.22],[.42,.38],[.72,.2],[.31,.72],[.81,.75]],scores:{}};}
    else if(r.game==="quiz")r.state={t0,round:0,scores:{},questions:[{q:"Which language runs in a web browser?",a:["Python","JavaScript","C","SQL"],correct:1},{q:"What does HTML describe?",a:["Page structure","Database queries","Image editing","Network routing"],correct:0},{q:"Which one is a CSS property?",a:["SELECT","margin","print()","commit"],correct:1},{q:"What does HTTP stand for?",a:["Hypertext Transfer Protocol","High Text Transfer Program","Home Tool Transfer Process","Host Terminal Text Protocol"],correct:0}]};
    else if(r.game==="crossword")r.state={t0,grid:["...","..#","..."],answers:[{clue:"Across 1: A feline pet",row:0,col:0,dir:"across",length:3},{clue:"Across 4: A small rodent",row:2,col:0,dir:"across",length:3},{clue:"Down 1: A vehicle",row:0,col:0,dir:"down",length:3},{clue:"Down 2: A tiny insect",row:0,col:1,dir:"down",length:3}],solved:[],scores:{}};
-   award(me.id,"first-room");cast(r,{t:"start",state:r.state});ws.send(JSON.stringify({t:"start",state:r.state}));return;
+   else if(r.game==="chess"){
+    const entries=[...r.players.entries()];
+    if(entries.length<2)return ws.send(JSON.stringify({t:"err",text:"Need 2 players to start Chess Room"}));
+    const [[whiteId,wPl],[blackId,bPl]]=entries;
+    const clockSec=[0,300,600].includes(+m.clock)?+m.clock:0;
+    const ch=new Chess();chessEngines.set(r.id,ch);
+    r.state=buildChessState(ch,{t0,whiteId,blackId,whiteName:wPl.name,blackName:bPl.name,lastMove:null,drawOffer:null,clockSec,clocks:{w:clockSec*1000,b:clockSec*1000},lastTick:Date.now(),finished:false,winner:null,reason:null,rematchVotes:[]});
+    startChessTimer(r);
+   }
+   award(me.id,"first-room");cast(r,{t:"start",state:r.state});return;
   }
   if(!r.state)return;
   if(m.t==="game-action"){
    const st=r.state;let accepted=false,payload={};
+   if(r.game==="chess"){
+    const isPlayer=me.id===st.whiteId||me.id===st.blackId;
+    if(!isPlayer)return ws.send(JSON.stringify({t:"err",text:"Spectators are read-only"}));
+    const myColor=me.id===st.whiteId?"w":"b";
+    let ch=chessEngines.get(r.id);if(!ch){ch=new Chess(st.fen);chessEngines.set(r.id,ch)}
+    if(m.action==="move"){
+     if(st.finished)return ws.send(JSON.stringify({t:"err",text:"Game is already finished"}));
+     if(st.turn!==myColor)return ws.send(JSON.stringify({t:"err",text:"Not your turn"}));
+     if(st.clockSec>0){
+      const now=Date.now();st.clocks[st.turn]=Math.max(0,st.clocks[st.turn]-(now-st.lastTick));st.lastTick=now;
+      if(st.clocks[st.turn]<=0){finishChess(r,st.turn==="w"?"b":"w","timeout");accepted=true}
+     }
+     if(!st.finished){
+      let mv=null;
+      try{mv=ch.move({from:String(m.from||""),to:String(m.to||""),promotion:m.promotion||"q"})}catch{}
+      if(!mv)return ws.send(JSON.stringify({t:"err",text:"Illegal chess move"}));
+      r.state=buildChessState(ch,{t0:st.t0,whiteId:st.whiteId,blackId:st.blackId,whiteName:st.whiteName,blackName:st.blackName,lastMove:{from:mv.from,to:mv.to},drawOffer:null,clockSec:st.clockSec,clocks:st.clocks,lastTick:Date.now(),finished:false,winner:null,reason:null,rematchVotes:[]});
+      if(ch.isCheckmate())finishChess(r,myColor,"checkmate");
+      else if(ch.isStalemate())finishChess(r,"draw","stalemate");
+      else if(ch.isThreefoldRepetition())finishChess(r,"draw","repetition");
+      else if(ch.isInsufficientMaterial())finishChess(r,"draw","insufficient");
+      else if(ch.isDraw())finishChess(r,"draw","draw");
+      accepted=true;
+     }
+    }else if(m.action==="resign"&&!st.finished){
+     finishChess(r,myColor==="w"?"b":"w","resign");accepted=true;
+    }else if(m.action==="offer-draw"&&!st.finished){
+     st.drawOffer=myColor;accepted=true;
+    }else if(m.action==="accept-draw"&&!st.finished&&st.drawOffer&&st.drawOffer!==myColor){
+     finishChess(r,"draw","agreement");accepted=true;
+    }else if(m.action==="decline-draw"&&!st.finished){
+     st.drawOffer=null;accepted=true;
+    }else if(m.action==="rematch"&&st.finished){
+     st.rematchVotes=st.rematchVotes||[];
+     if(!st.rematchVotes.includes(myColor))st.rematchVotes.push(myColor);
+     if(st.rematchVotes.includes("w")&&st.rematchVotes.includes("b")){
+      const chNew=new Chess();chessEngines.set(r.id,chNew);
+      r.state=buildChessState(chNew,{t0:Date.now(),whiteId:st.blackId,blackId:st.whiteId,whiteName:st.blackName,blackName:st.whiteName,lastMove:null,drawOffer:null,clockSec:st.clockSec,clocks:{w:st.clockSec*1000,b:st.clockSec*1000},lastTick:Date.now(),finished:false,winner:null,reason:null,rematchVotes:[]});
+      startChessTimer(r);
+     }
+     accepted=true;
+    }
+    if(accepted){run("INSERT INTO game_events(uid,game,action,ts) VALUES(?,?,?,?)",me.id,r.game,m.action,Date.now());cast(r,{t:"game-update",state:r.state});}
+    return;
+   }
    if(r.game==="memory"&&m.action==="flip"){const i=+m.index,c=st.cards[i];if(c&&!c.face&&!st.matched.includes(c.pair)){const up=st.cards.filter(x=>x.face&&!st.matched.includes(x.pair));if(up.length>=2)return;c.face=1;c.by=me.name;const now=st.cards.filter(x=>x.face&&!st.matched.includes(x.pair));if(now.length===2){if(now[0].pair===now[1].pair){st.matched.push(c.pair);st.scores[me.name]=(st.scores[me.name]||0)+10;}else{setTimeout(()=>{now.forEach(x=>x.face=0);cast(r,{t:"game-update",state:st,action:"hide"});},1000);}}accepted=true;payload={index:i,card:c};if(st.matched.length===8)finishGame(r,"memory",st.scores);}}
    if(r.game==="difference"&&m.action==="spot"){const i=+m.index;if(st.spots[i]&&!st.found.includes(i)){st.found.push(i);st.scores[me.name]=(st.scores[me.name]||0)+1;accepted=true;payload={index:i,found:st.found,scores:st.scores};if(st.found.length===st.spots.length)finishGame(r,"difference",st.scores);}}
    if(r.game==="quiz"&&m.action==="answer"){const qi=st.questions[st.round];if(qi&&Number.isInteger(+m.answer)&&!st.answered){st.answered=1;if(+m.answer===qi.correct)st.scores[me.name]=(st.scores[me.name]||0)+10;accepted=true;payload={scores:st.scores};setTimeout(()=>{if(rooms.get(r.id)!==r)return;st.round++;if(st.round>=st.questions.length){finishGame(r,"quiz",st.scores);st.round=st.questions.length;st.finished=1;st.answered=1;}else st.answered=0;cast(r,{t:"game-update",state:st,action:"next"});},1800);}}

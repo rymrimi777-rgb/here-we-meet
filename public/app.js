@@ -154,9 +154,9 @@ async function diary(){const [man,entries]=await Promise.all([MAN,api("diary")])
  V().querySelectorAll("[data-del]").forEach(b=>b.onclick=async()=>{await api("diary/"+b.dataset.del,"DELETE");diary()})}
 // ---------- Game Plaza ----------
 async function plaza(){const man=await MAN;if(room)return inRoom();
- const rs=await api("rooms");V().innerHTML=hd("Game Plaza")+`<div class="in"><div class="card"><b>Create a room</b><div class="row"><input id="rn" maxlength="24" placeholder="Room name"><select id="rg"><option value="jigsaw">Jigsaw Puzzle</option><option value="coloring">Coloring Room</option><option value="memory">Memory Match</option><option value="difference">Find the Difference</option><option value="crossword">Crossword Puzzle</option><option value="quiz">Quiz Room</option></select><label><input type="checkbox" id="rp" checked> Public</label><button id="rc">Create</button></div></div>
+ const rs=await api("rooms");V().innerHTML=hd("Game Plaza")+`<div class="in"><div class="card"><b>Create a room</b><div class="row"><input id="rn" maxlength="24" placeholder="Room name"><select id="rg"><option value="chess">Chess Room</option><option value="jigsaw">Jigsaw Puzzle</option><option value="coloring">Coloring Room</option><option value="memory">Memory Match</option><option value="difference">Find the Difference</option><option value="crossword">Crossword Puzzle</option><option value="quiz">Quiz Room</option></select><label><input type="checkbox" id="rp" checked> Public</label><button id="rc">Create</button></div></div>
  <div class="card"><b>Join with a code</b><div class="row"><input id="jc" maxlength="6" placeholder="ABC123"><button id="jb" class="alt">Join</button></div></div>
- <b>Public rooms</b>${rs.map(r=>`<div class="card row"><b>${esc(r.name)}</b> <span class="chip">${esc(r.game)}</span> ${r.players.length} playing <button class="sm" data-j="${esc(r.id)}">Join</button></div>`).join("")||"<p>No public rooms. Make one!</p>"}<p class="note">Memory, Find the Difference, Crossword and Quiz rooms are not built yet.</p></div>`;
+ <b>Public rooms</b>${rs.map(r=>`<div class="card row"><b>${esc(r.name)}</b> <span class="chip">${esc(r.game)}</span> ${r.players.length} playing <button class="sm" data-j="${esc(r.id)}">Join</button></div>`).join("")||"<p>No public rooms. Make one!</p>"}</div>`;
  $("#rc").onclick=()=>send({t:"create",name:$("#rn").value,game:$("#rg").value,pub:$("#rp").checked});
  $("#jb").onclick=()=>send({t:"join",id:$("#jc").value});V().querySelectorAll("[data-j]").forEach(b=>b.onclick=()=>send({t:"join",id:b.dataset.j}));
  onMsg.joined=m=>{room=m.room;chat=m.chat;if(m.state)gs=m.state;renderFriendsPanel();inRoom()};onMsg.invite=m=>note(m.from+" invites you: code "+m.room)}
@@ -170,10 +170,10 @@ function inRoom(){const man={};V().innerHTML=hd(esc(room.name)+" - code "+room.i
  onMsg={room:m=>{room=m.room;pl()},chat:m=>{chat.push(m);chat=chat.slice(-50);cl(m)},start:m=>{gs=m.state;begin()}, "game-update":m=>{gs=m.state;begin()},joined:m=>{const prevStarted=!!gs;room=m.room;chat=m.chat||[];gs=m.state||null;pl();renderChat();renderFriendsPanel();if(gs&&(!prevStarted||!$("#gm").children.length))begin()},err:()=>{}};
  $("#rd").onclick=e=>{e.target.dataset.on=e.target.dataset.on?"":"1";send({t:"ready",v:!!e.target.dataset.on})};$("#lv").onclick=()=>{send({t:"leave"});room=null;gs=null;chat=[];renderFriendsPanel();plaza()};
  $("#ib").onclick=()=>{if(send({t:"invite",to:$("#inv").value}))note("Invite sent")};const sc=()=>{const t=$("#ct").value.trim();if(!t)return note("Write a message first",1);if(t.length>200)return note("Message is too long (max 200 characters)",1);if(send({t:"chat",text:t}))$("#ct").value=""};$("#cs").onclick=sc;$("#ct").onkeydown=e=>e.key==="Enter"&&sc();
- MAN.then(man=>{const pick=room.game==="jigsaw"?[...man.jigsaw,...man.games]:room.game==="coloring"?man.coloring:room.game==="difference"?man["spot-difference"]:[];$("#gm").innerHTML=gs?"":(["memory","crossword","quiz"].includes(room.game)?`<div class="card">Ready to play <b>${esc(room.game)}</b>. The host can start the game.</div>`:`<div class="card"><b>Pick a picture</b><div class="thumbs" id="pk">${pick.map((p,i)=>`<img src="${A+p}" data-v="${p}" class="${i?"":"sel"}" alt="">`).join("")}</div>${room.game==="jigsaw"?`<div class="row">Pieces <select id="pz"><option value="4,3">12</option><option value="6,4">24</option><option value="8,6">48</option><option value="10,10">100</option></select></div>`:""}</div>`);let img=pick[0];
+ MAN.then(man=>{const pick=room.game==="jigsaw"?[...man.jigsaw,...man.games]:room.game==="coloring"?man.coloring:room.game==="difference"?man["spot-difference"]:[];$("#gm").innerHTML=gs?"":(room.game==="chess"?`<div class="card"><b>Chess Room settings</b><p class="note">2 players play (White &amp; Black), extra members join as spectators.</p><div class="row"><label>Clock <select id="ch-clock"><option value="0">Off</option><option value="300">5 minutes</option><option value="600">10 minutes</option></select></label></div></div>`:["memory","crossword","quiz"].includes(room.game)?`<div class="card">Ready to play <b>${esc(room.game)}</b>. The host can start the game.</div>`:`<div class="card"><b>Pick a picture</b><div class="thumbs" id="pk">${pick.map((p,i)=>`<img src="${A+p}" data-v="${p}" class="${i?"":"sel"}" alt="">`).join("")}</div>${room.game==="jigsaw"?`<div class="row">Pieces <select id="pz"><option value="4,3">12</option><option value="6,4">24</option><option value="8,6">48</option><option value="10,10">100</option></select></div>`:""}</div>`);let img=pick[0];
   if($("#pk"))$("#pk").onclick=e=>{if(e.target.dataset.v){img=e.target.dataset.v;[...$("#pk").children].forEach(c=>c.classList.toggle("sel",c===e.target))}};
-  $("#st").onclick=()=>{if(room.host!==me.id)return note("Only the host can start",1);const [c,r]=($("#pz")?.value||"4,3").split(",").map(Number);send({t:"start",img,cols:c,rows:r})};if(gs)begin()})}
-function begin(){if(!$("#gm"))return;$("#gm").innerHTML="";({jigsaw,coloring,memory,difference,crossword,quiz}[room.game]||(()=>{$("#gm").textContent="Unknown game"}))()}
+  $("#st").onclick=()=>{if(room.host!==me.id)return note("Only the host can start",1);const [c,r]=($("#pz")?.value||"4,3").split(",").map(Number);const clock=+($("#ch-clock")?.value||0);send({t:"start",img,cols:c,rows:r,clock})};if(gs)begin()})}
+function begin(){if(!$("#gm"))return;$("#gm").innerHTML="";({jigsaw,coloring,memory,difference,crossword,quiz,chess}[room.game]||(()=>{$("#gm").textContent="Unknown game"}))()}
 function jigsaw(){const s=gs,im=new Image();im.src=A+s.img;im.onload=()=>{const W=Math.min(640,$("#gm").clientWidth-8||600),H=Math.round(W*im.height/im.width),pw=W/s.cols,ph=H/s.rows;
  $("#gm").innerHTML=`<div class="row"><b id="tm">0:00</b><span id="pg"></span><img src="${A+esc(s.img)}" alt="Reference" style="height:70px;border:2px solid var(--line)"></div><div id="board" style="width:${W}px;height:${H}px"></div>`;const b=$("#board"),els=[];
  const upd=()=>{$("#pg").textContent=s.pieces.filter(p=>p.done).length+" / "+s.pieces.length+" placed"};
@@ -205,6 +205,135 @@ function crossword(){const s=gs,words=["CAT","RAT","CAR","ANT"],coords=[[0,0,"a"
 function quiz(){const s=gs,q=s.questions[s.round];if(s.finished||!q){$("#gm").innerHTML=`<div class="card"><h3>Quiz complete!</h3><p>${Object.entries(s.scores).map(x=>esc(x[0])+": "+x[1]+" points").join(" · ")||"Thanks for playing!"}</p></div>`;return}$("#gm").innerHTML=`<div class="row"><b>Quiz Room · Question ${s.round+1}/${s.questions.length}</b></div><div class="card"><h3>${esc(q.q)}</h3>${q.a.map((x,i)=>`<button data-answer="${i}" style="display:block;width:100%;margin:8px 0">${esc(x)}</button>`).join("")}</div><p>Scores: ${Object.entries(s.scores).map(x=>esc(x[0])+": "+x[1]).join(" · ")}</p>`;
  V().querySelectorAll("[data-answer]").forEach(b=>b.onclick=()=>{V().querySelectorAll("[data-answer]").forEach(x=>x.disabled=true);send({t:"game-action",action:"answer",answer:+b.dataset.answer})});}
 async function gamingProfile(name){const d=await api("gaming-profile/"+encodeURIComponent(name));V().innerHTML=hd(esc(d.user.name)+" · Gaming Profile")+`<div class="in"><div class="row"><img class="av" src="${esc(avSrc(d.user.avatar))}"><b>${esc(d.user.name)}</b></div><h3>Best scores</h3>${d.scores.map(x=>`<div class="card">${esc(x.game)} · best ${x.best} · played ${x.played}</div>`).join("")||"<p>No games played yet.</p>"}<h3>Achievements</h3><div class="people">${d.allAchievements.map(x=>`<div class="card">${x.earned?"🏅":"🔒"} <b>${esc(x.title)}</b><p>${esc(x.desc)}</p></div>`).join("")}</div><h3>Recently played</h3>${d.recent.map(x=>`<div class="row">${esc(x.game)} · ${x.score} pts · ${ago(x.ts)}</div>`).join("")}</div>`}
+let chessSel=null,chessSkin=localStorage.getItem("hwm_chess_skin")||"pink",chessSet=localStorage.getItem("hwm_chess_set")||"kawaii",chessClockTick=null;
+function parseFenBoard(fen){
+ const rows=String(fen||"").split(" ")[0].split("/"),map={};
+ for(let r=0;r<8;r++){let c=0;for(const ch of rows[r]||""){if(/\d/.test(ch))c+=+ch;else{const sq="abcdefgh"[c]+(8-r);const col=ch===ch.toUpperCase()?"w":"b";map[sq]=col+ch.toUpperCase();c++}}}
+ return map;
+}
+function fmtClock(ms){const s=Math.max(0,Math.ceil(ms/1000));return Math.floor(s/60)+":"+String(s%60).padStart(2,"0")}
+function pieceHtml(code,setKey){
+ const set=HWMChessConfig.PIECE_SETS[setKey]||HWMChessConfig.PIECE_SETS.kawaii;
+ const def=set.pieces[code];
+ if(!def)return "";
+ if(def.src)return `<img src="${esc(def.src)}" alt="${esc(def.label)}" title="${esc(def.label)}">`;
+ return `<span class="chess-glyph ${code[0]}" title="${esc(def.label)}">${def.glyph}</span>`;
+}
+function chess(){
+ const s=gs;if(!s||!s.fen)return;
+ clearInterval(chessClockTick);document.querySelectorAll(".chess-promo,.chess-ghost").forEach(x=>x.remove());
+ const board=parseFenBoard(s.fen);
+ const myColor=me.id===s.whiteId?"w":me.id===s.blackId?"b":null;
+ const flip=myColor==="b";
+ if(chessSel&&(!board[chessSel]||board[chessSel][0]!==myColor))chessSel=null;
+ const files=flip?"hgfedcba".split(""):"abcdefgh".split("");
+ const ranks=flip?[1,2,3,4,5,6,7,8]:[8,7,6,5,4,3,2,1];
+ const skin=HWMChessConfig.BOARD_SKINS[chessSkin]||HWMChessConfig.BOARD_SKINS.pink;
+ const targets=chessSel&&myColor===s.turn&&!s.finished?(s.legalMoves[chessSel]||[]):[];
+ const statusTxt=s.finished?(s.winner==="draw"?`Draw (${s.reason})`:`${s.winner==="w"?esc(s.whiteName):esc(s.blackName)} wins (${s.reason})!`):`${s.turn==="w"?esc(s.whiteName)+" (White)":esc(s.blackName)+" (Black)"}'s turn`;
+ const movePairs=[];for(let i=0;i<(s.moves||[]).length;i+=2)movePairs.push(`<span><b>${i/2+1}.</b> ${esc(s.moves[i])}${s.moves[i+1]?" "+esc(s.moves[i+1]):""}</span>`);
+ const curClocks=()=>{const e=s.clockSec>0&&!s.finished?Date.now()-s.lastTick:0;return{w:s.turn==="w"?Math.max(0,s.clocks.w-e):s.clocks.w,b:s.turn==="b"?Math.max(0,s.clocks.b-e):s.clocks.b}};
+ const cl=curClocks();
+ $("#gm").innerHTML=`<div class="chess-wrap">
+  <div class="chess-hud card">
+   <div><b>${statusTxt}</b> <span class="chip">${myColor?`You: ${myColor==="w"?"White":"Black"}`:"Spectator (read-only)"}</span></div>
+   <div class="row" style="margin:0">
+    <label>Board <select id="ch-skin"><option value="pink" ${chessSkin==="pink"?"selected":""}>Pink</option><option value="classic" ${chessSkin==="classic"?"selected":""}>Classic</option></select></label>
+    <label>Pieces <select id="ch-set"><option value="kawaii" ${chessSet==="kawaii"?"selected":""}>Kawaii Stickers</option><option value="classic" ${chessSet==="classic"?"selected":""}>Classic Pieces</option></select></label>
+   </div>
+  </div>
+  ${s.inCheck&&!s.finished?`<div class="chess-warn" role="alert">Check! ${s.turn==="w"?esc(s.whiteName):esc(s.blackName)}'s King is under attack.</div>`:""}
+  ${s.drawOffer&&!s.finished?`<div class="card row" style="justify-content:space-between"><span>${s.drawOffer==="w"?esc(s.whiteName):esc(s.blackName)} offered a draw.</span>${myColor&&s.drawOffer!==myColor?`<span class="row" style="margin:0"><button type="button" class="sm" id="ch-acc">Accept</button><button type="button" class="sm alt" id="ch-dec">Decline</button></span>`:""}</div>`:""}
+  <div class="card row" style="justify-content:space-between">
+   <span>⬜ <b>${esc(s.whiteName)}</b> ${s.clockSec>0?`<span class="chip" id="clk-w">${fmtClock(cl.w)}</span>`:""}</span>
+   <span class="chess-cap" aria-label="Captured by White">${(s.captured?.b||[]).map(c=>pieceHtml(c,chessSet)).join("")}</span>
+  </div>
+  <div class="chess-frame" style="background:${skin.frame};border-color:${skin.frameInner}">
+   <div class="chess-files" style="color:${skin.labelColor}"><span></span>${files.map(f=>`<span>${f.toUpperCase()}</span>`).join("")}<span></span></div>
+   <div class="chess-mid">
+    <div class="chess-ranks" style="color:${skin.labelColor}">${ranks.map(r=>`<span>${r}</span>`).join("")}</div>
+    <div class="chess-grid" id="ch-grid">
+     ${ranks.map(r=>files.map(f=>{
+      const sq=f+r,fi="abcdefgh".indexOf(f),isLight=(fi+r)%2===1,pc=board[sq];
+      const isLast=s.lastMove&&(s.lastMove.from===sq||s.lastMove.to===sq);
+      const isTarget=targets.includes(sq);
+      return `<button type="button" class="chess-sq${chessSel===sq?" sel":""}${isLast?" last":""}${s.checkSq===sq?" chk":""}" data-sq="${sq}" style="background:${isLight?skin.light:skin.dark}" aria-label="${sq}${pc?" "+pc:""}">${pc?pieceHtml(pc,chessSet):""}${isTarget?(pc?`<span class="chess-ring"></span>`:`<span class="chess-dot"></span>`):""}</button>`;
+     }).join("")).join("")}
+    </div>
+    <div class="chess-ranks" style="color:${skin.labelColor}">${ranks.map(r=>`<span>${r}</span>`).join("")}</div>
+   </div>
+   <div class="chess-files" style="color:${skin.labelColor}"><span></span>${files.map(f=>`<span>${f.toUpperCase()}</span>`).join("")}<span></span></div>
+  </div>
+  <div class="card row" style="justify-content:space-between">
+   <span>⬛ <b>${esc(s.blackName)}</b> ${s.clockSec>0?`<span class="chip" id="clk-b">${fmtClock(cl.b)}</span>`:""}</span>
+   <span class="chess-cap" aria-label="Captured by Black">${(s.captured?.w||[]).map(c=>pieceHtml(c,chessSet)).join("")}</span>
+  </div>
+  ${myColor?`<div class="row">${!s.finished?`<button type="button" class="sm alt" id="ch-draw" ${s.drawOffer===myColor?"disabled":""}>${s.drawOffer===myColor?"Draw offered":"Offer Draw"}</button><button type="button" class="sm" id="ch-res">Resign</button>`:`<button type="button" id="ch-rematch" ${(s.rematchVotes||[]).includes(myColor)?"disabled":""}>${(s.rematchVotes||[]).includes(myColor)?"Waiting for opponent...":"Rematch (Swap Colours)"}</button>`}</div>`:""}
+  <div class="chess-moves" aria-label="Move history">${movePairs.join("")||"<span class='note'>No moves yet.</span>"}</div>
+ </div>`;
+ $("#ch-skin").onchange=e=>{chessSkin=e.target.value;localStorage.setItem("hwm_chess_skin",chessSkin);chess()};
+ $("#ch-set").onchange=e=>{chessSet=e.target.value;localStorage.setItem("hwm_chess_set",chessSet);chess()};
+ $("#ch-res")?.addEventListener("click",()=>{if(confirm("Resign this chess game?"))send({t:"game-action",action:"resign"})});
+ $("#ch-draw")?.addEventListener("click",()=>send({t:"game-action",action:"offer-draw"}));
+ $("#ch-acc")?.addEventListener("click",()=>send({t:"game-action",action:"accept-draw"}));
+ $("#ch-dec")?.addEventListener("click",()=>send({t:"game-action",action:"decline-draw"}));
+ $("#ch-rematch")?.addEventListener("click",()=>send({t:"game-action",action:"rematch"}));
+ if(s.clockSec>0&&!s.finished){
+  chessClockTick=setInterval(()=>{if(!$("#clk-w")){clearInterval(chessClockTick);return}const c=curClocks();$("#clk-w").textContent=fmtClock(c.w);$("#clk-b").textContent=fmtClock(c.b)},250);
+ }
+ const submitMove=(from,to)=>{
+  if((s.promoMoves||[]).includes(from+"->"+to)){
+   const ov=document.createElement("div");ov.className="chess-promo";
+   ov.innerHTML=`<div class="card"><b>Choose promotion</b><div class="row" style="justify-content:center">${["q","r","b","n"].map(p=>`<button type="button" class="sm" data-pr="${p}">${pieceHtml(myColor+p.toUpperCase(),chessSet)}</button>`).join("")}</div><button type="button" class="sm alt" id="pr-cancel">Cancel</button></div>`;
+   document.body.append(ov);
+   ov.querySelectorAll("[data-pr]").forEach(b=>b.onclick=()=>{ov.remove();chessSel=null;send({t:"game-action",action:"move",from,to,promotion:b.dataset.pr})});
+   ov.querySelector("#pr-cancel").onclick=()=>{ov.remove();chessSel=null;chess()};
+   return;
+  }
+  chessSel=null;send({t:"game-action",action:"move",from,to});
+ };
+ const grid=$("#ch-grid");
+ if(myColor&&myColor===s.turn&&!s.finished){
+  let dragFrom=null,ghost=null,moved=false,suppressClick=false,sx=0,sy=0;
+  grid.onpointerdown=e=>{
+   const btn=e.target.closest("[data-sq]");if(!btn)return;
+   const sq=btn.dataset.sq,pc=board[sq];
+   if(pc&&pc[0]===myColor){
+    dragFrom=sq;sx=e.clientX;sy=e.clientY;moved=false;
+    grid.setPointerCapture(e.pointerId);
+   }
+  };
+  grid.onpointermove=e=>{
+   if(!dragFrom)return;
+   if(!moved&&Math.hypot(e.clientX-sx,e.clientY-sy)>6){
+    moved=true;chessSel=dragFrom;
+    ghost=document.createElement("div");ghost.className="chess-ghost";ghost.innerHTML=pieceHtml(board[dragFrom],chessSet);document.body.append(ghost);
+   }
+   if(ghost){ghost.style.left=e.clientX+"px";ghost.style.top=e.clientY+"px"}
+  };
+  const endDrag=e=>{
+   if(ghost){ghost.remove();ghost=null}
+   if(!dragFrom)return;
+   const from=dragFrom;dragFrom=null;
+   if(moved){
+    suppressClick=true;setTimeout(()=>{suppressClick=false},0);
+    const el=document.elementFromPoint(e.clientX,e.clientY)?.closest("[data-sq]");
+    const to=el?.dataset.sq;
+    if(to&&(s.legalMoves[from]||[]).includes(to))submitMove(from,to);
+    else{chessSel=from;chess()}
+   }
+  };
+  grid.onpointerup=endDrag;grid.onpointercancel=endDrag;
+  grid.onclick=e=>{
+   if(suppressClick)return;
+   const btn=e.target.closest("[data-sq]");if(!btn)return;
+   const sq=btn.dataset.sq,pc=board[sq];
+   if(chessSel&&(s.legalMoves[chessSel]||[]).includes(sq)){submitMove(chessSel,sq);return}
+   if(pc&&pc[0]===myColor){chessSel=chessSel===sq?null:sq;chess();return}
+   if(chessSel){chessSel=null;chess()}
+  };
+ }
+}
 async function achievements(){const list=await api("achievements");V().innerHTML=hd("Achievement Shelf")+`<div class="in"><p>Collect badges as you explore Here We Meet!</p><div class="people">${list.map(x=>`<div class="card">${x.earned?"🏅":"🔒"}<b>${esc(x.title)}</b><p>${esc(x.desc)}</p><span class="chip">${x.earned?"Unlocked":"Not yet"}</span></div>`).join("")}</div></div>`}
 
 who().then(()=>reroute());

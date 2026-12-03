@@ -9,6 +9,7 @@
     "stickers": "node scripts/make-stickers.js"
   },
   "dependencies": {
+    "chess.js": "^1.4.0",
     "express": "^4.22.3",
     "ws": "^8.23.1"
   },
