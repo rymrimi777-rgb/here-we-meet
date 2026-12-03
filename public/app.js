@@ -53,7 +53,16 @@ $("#friends-toggle")?.addEventListener("click",()=>setDrawer(true));
 $("#friends-close")?.addEventListener("click",()=>setDrawer(false));
 $("#friends-backdrop")?.addEventListener("click",()=>setDrawer(false));
 addEventListener("keydown",e=>{if(e.key==="Escape")setDrawer(false)});
-async function who(){me=(await (await fetch("/api/me")).json()).me;applyViewerTheme();if(me){connect();refreshFriendsPanel()}else{setWsStatus("offline");renderFriendsPanel()}const c=$(".cal");return me}
+async function refreshHomeWidgets(){
+  if(!me)return;
+  try{
+    const [rs,ps]=await Promise.all([fetch("/api/rooms").then(r=>r.ok?r.json():[]),fetch("/api/posts").then(r=>r.ok?r.json():[])]);
+    const hr=$("#home-rooms"),hf=$("#home-feed");
+    if(hr)hr.innerHTML=rs.length?rs.slice(0,5).map(r=>`<li><a href="#game-plaza">${esc(r.name)} (${esc(r.game)} · ${r.players.length})</a></li>`).join(""):"<li>No open public rooms yet — <a href='#game-plaza'>host one</a>!</li>";
+    if(hf)hf.innerHTML=ps.length?ps.slice(0,4).map(p=>`<li><img src="${esc(avSrc(p.avatar))}" alt=""><span><b>${esc(p.name)}</b>: ${esc(p.text.slice(0,90))}</span></li>`).join(""):`<li><img src="assets/stickers/melody.png" alt=""><span>No community posts yet — visit <a href="#community">Community</a> to post!</span></li>`;
+  }catch{}
+}
+async function who(){me=(await (await fetch("/api/me")).json()).me;applyViewerTheme();if(me){connect();refreshFriendsPanel();refreshHomeWidgets()}else{setWsStatus("offline");renderFriendsPanel()}const c=$(".cal");return me}
 function gate(){V().innerHTML=`<h2 class="t box">Come on in</h2><div class="in"><p>Log in or make a new page. Names are 3-16 letters, numbers, _ or -.</p><div class="row"><input id="gn" placeholder="Your name" autocomplete="username" maxlength="16"><input id="gp" type="password" placeholder="Password (6+)" autocomplete="current-password"></div><div class="row"><button id="gl">Log in</button><button class="alt" id="gr">Create my page</button></div><p class="err" id="ge"></p></div>`;
  for(const [id,u] of [["gl","login"],["gr","register"]])$("#"+id).onclick=async()=>{try{await api(u,"POST",{name:$("#gn").value,pass:$("#gp").value});await who();reroute()}catch(e){$("#ge").textContent=e.message}}}
 const hd=t=>`<h2 class="t box-hd">${t}</h2>`;
@@ -154,7 +163,7 @@ async function diary(){const [man,entries]=await Promise.all([MAN,api("diary")])
  V().querySelectorAll("[data-del]").forEach(b=>b.onclick=async()=>{await api("diary/"+b.dataset.del,"DELETE");diary()})}
 // ---------- Game Plaza ----------
 async function plaza(){const man=await MAN;if(room)return inRoom();
- const rs=await api("rooms");V().innerHTML=hd("Game Plaza")+`<div class="in"><div class="card"><b>Create a room</b><div class="row"><input id="rn" maxlength="24" placeholder="Room name"><select id="rg"><option value="chess">Chess Room</option><option value="jigsaw">Jigsaw Puzzle</option><option value="coloring">Coloring Room</option><option value="memory">Memory Match</option><option value="difference">Find the Difference</option><option value="crossword">Crossword Puzzle</option><option value="quiz">Quiz Room</option></select><label><input type="checkbox" id="rp" checked> Public</label><button id="rc">Create</button></div></div>
+ const rs=await api("rooms");V().innerHTML=hd("Game Plaza")+`<div class="in"><div class="card"><b>Create a room</b><div class="row"><input id="rn" maxlength="24" placeholder="Room name"><select id="rg"><option value="chess">Chess Room</option><option value="path">Kawaii Path</option><option value="jigsaw">Jigsaw Puzzle</option><option value="coloring">Coloring Room</option><option value="memory">Memory Match</option><option value="difference">Find the Difference</option><option value="crossword">Crossword Puzzle</option><option value="quiz">Quiz Room</option></select><label><input type="checkbox" id="rp" checked> Public</label><button id="rc">Create</button></div></div>
  <div class="card"><b>Join with a code</b><div class="row"><input id="jc" maxlength="6" placeholder="ABC123"><button id="jb" class="alt">Join</button></div></div>
  <b>Public rooms</b>${rs.map(r=>`<div class="card row"><b>${esc(r.name)}</b> <span class="chip">${esc(r.game)}</span> ${r.players.length} playing <button class="sm" data-j="${esc(r.id)}">Join</button></div>`).join("")||"<p>No public rooms. Make one!</p>"}</div>`;
  $("#rc").onclick=()=>send({t:"create",name:$("#rn").value,game:$("#rg").value,pub:$("#rp").checked});
@@ -170,10 +179,10 @@ function inRoom(){const man={};V().innerHTML=hd(esc(room.name)+" - code "+room.i
  onMsg={room:m=>{room=m.room;pl()},chat:m=>{chat.push(m);chat=chat.slice(-50);cl(m)},start:m=>{gs=m.state;begin()}, "game-update":m=>{gs=m.state;begin()},joined:m=>{const prevStarted=!!gs;room=m.room;chat=m.chat||[];gs=m.state||null;pl();renderChat();renderFriendsPanel();if(gs&&(!prevStarted||!$("#gm").children.length))begin()},err:()=>{}};
  $("#rd").onclick=e=>{e.target.dataset.on=e.target.dataset.on?"":"1";send({t:"ready",v:!!e.target.dataset.on})};$("#lv").onclick=()=>{send({t:"leave"});room=null;gs=null;chat=[];renderFriendsPanel();plaza()};
  $("#ib").onclick=()=>{if(send({t:"invite",to:$("#inv").value}))note("Invite sent")};const sc=()=>{const t=$("#ct").value.trim();if(!t)return note("Write a message first",1);if(t.length>200)return note("Message is too long (max 200 characters)",1);if(send({t:"chat",text:t}))$("#ct").value=""};$("#cs").onclick=sc;$("#ct").onkeydown=e=>e.key==="Enter"&&sc();
- MAN.then(man=>{const pick=room.game==="jigsaw"?[...man.jigsaw,...man.games]:room.game==="coloring"?man.coloring:room.game==="difference"?man["spot-difference"]:[];$("#gm").innerHTML=gs?"":(room.game==="chess"?`<div class="card"><b>Chess Room settings</b><p class="note">2 players play (White &amp; Black), extra members join as spectators.</p><div class="row"><label>Clock <select id="ch-clock"><option value="0">Off</option><option value="300">5 minutes</option><option value="600">10 minutes</option></select></label></div></div>`:["memory","crossword","quiz"].includes(room.game)?`<div class="card">Ready to play <b>${esc(room.game)}</b>. The host can start the game.</div>`:`<div class="card"><b>Pick a picture</b><div class="thumbs" id="pk">${pick.map((p,i)=>`<img src="${A+p}" data-v="${p}" class="${i?"":"sel"}" alt="">`).join("")}</div>${room.game==="jigsaw"?`<div class="row">Pieces <select id="pz"><option value="4,3">12</option><option value="6,4">24</option><option value="8,6">48</option><option value="10,10">100</option></select></div>`:""}</div>`);let img=pick[0];
+ MAN.then(man=>{const pick=room.game==="jigsaw"?[...man.jigsaw,...man.games]:room.game==="coloring"?man.coloring:room.game==="difference"?man["spot-difference"]:[];$("#gm").innerHTML=gs?"":(room.game==="chess"?`<div class="card"><b>Chess Room settings</b><p class="note">2 players play (White &amp; Black), extra members join as spectators.</p><div class="row"><label>Clock <select id="ch-clock"><option value="0">Off</option><option value="300">5 minutes</option><option value="600">10 minutes</option></select></label></div></div>`:room.game==="path"?`<div class="card"><b>Kawaii Path settings</b><p class="note">2–4 players race across Sunny Park, Cozy Cafe, Strawberry House, and Dreamy Bus Stop! Extra guests watch as spectators.</p><div class="row"><label>Turn timer <select id="kp-tsec"><option value="15">15 seconds</option><option value="25" selected>25 seconds</option><option value="45">45 seconds</option></select></label></div></div>`:["memory","crossword","quiz"].includes(room.game)?`<div class="card">Ready to play <b>${esc(room.game)}</b>. The host can start the game.</div>`:`<div class="card"><b>Pick a picture</b><div class="thumbs" id="pk">${pick.map((p,i)=>`<img src="${A+p}" data-v="${p}" class="${i?"":"sel"}" alt="">`).join("")}</div>${room.game==="jigsaw"?`<div class="row">Pieces <select id="pz"><option value="4,3">12</option><option value="6,4">24</option><option value="8,6">48</option><option value="10,10">100</option></select></div>`:""}</div>`);let img=pick[0];
   if($("#pk"))$("#pk").onclick=e=>{if(e.target.dataset.v){img=e.target.dataset.v;[...$("#pk").children].forEach(c=>c.classList.toggle("sel",c===e.target))}};
-  $("#st").onclick=()=>{if(room.host!==me.id)return note("Only the host can start",1);const [c,r]=($("#pz")?.value||"4,3").split(",").map(Number);const clock=+($("#ch-clock")?.value||0);send({t:"start",img,cols:c,rows:r,clock})};if(gs)begin()})}
-function begin(){if(!$("#gm"))return;$("#gm").innerHTML="";({jigsaw,coloring,memory,difference,crossword,quiz,chess}[room.game]||(()=>{$("#gm").textContent="Unknown game"}))()}
+  $("#st").onclick=()=>{if(room.host!==me.id)return note("Only the host can start",1);const [c,r]=($("#pz")?.value||"4,3").split(",").map(Number);const clock=+($("#ch-clock")?.value||0);const turnSec=+($("#kp-tsec")?.value||25);send({t:"start",img,cols:c,rows:r,clock,turnSec})};if(gs)begin()})}
+function begin(){if(!$("#gm"))return;$("#gm").innerHTML="";({jigsaw,coloring,memory,difference,crossword,quiz,chess,path}[room.game]||(()=>{$("#gm").textContent="Unknown game"}))()}
 function jigsaw(){const s=gs,im=new Image();im.src=A+s.img;im.onload=()=>{const W=Math.min(640,$("#gm").clientWidth-8||600),H=Math.round(W*im.height/im.width),pw=W/s.cols,ph=H/s.rows;
  $("#gm").innerHTML=`<div class="row"><b id="tm">0:00</b><span id="pg"></span><img src="${A+esc(s.img)}" alt="Reference" style="height:70px;border:2px solid var(--line)"></div><div id="board" style="width:${W}px;height:${H}px"></div>`;const b=$("#board"),els=[];
  const upd=()=>{$("#pg").textContent=s.pieces.filter(p=>p.done).length+" / "+s.pieces.length+" placed"};
@@ -332,6 +341,101 @@ function chess(){
    if(pc&&pc[0]===myColor){chessSel=chessSel===sq?null:sq;chess();return}
    if(chessSel){chessSel=null;chess()}
   };
+ }
+}
+let pathClockTick=null;
+const KP_ZONES={
+ park:{name:"Sunny Park",icon:"🌿",bg:"#e2f7e9",border:"#65ba88",ink:"#134e2a",y:14,s:["assets/stickers/keroppi.png","assets/stickers/pochacco.png"]},
+ cafe:{name:"Cozy Cafe",icon:"☕",bg:"#fff5d6",border:"#e0ad42",ink:"#593b00",y:128,s:["assets/stickers/pompompurin.png","assets/stickers/cinnamoroll.png"]},
+ strawberry:{name:"Strawberry House",icon:"🍓",bg:"#ffe4f0",border:"#e870a6",ink:"#69123a",y:242,s:["assets/stickers/melody.png","assets/stickers/kitty-strawberry.png"]},
+ bus:{name:"Dreamy Bus Stop",icon:"🚌",bg:"#e0f2ff",border:"#55a4e0",ink:"#123b63",y:356,s:["assets/stickers/tuxedosam.png","assets/stickers/little-twin-stars.png"]}
+};
+function kpCoords(id){
+ const row=Math.floor(id/8),col=id%8,rev=row%2===1;
+ const x=rev?584-col*76:52+col*76;
+ const y=82+row*114;
+ return{x,y};
+}
+function path(){
+ const s=gs;if(!s||!s.tiles)return;
+ clearInterval(pathClockTick);
+ const curP=s.players[s.turnIdx],myIdx=s.players.findIndex(p=>p.id===me.id),isMyTurn=myIdx>=0&&myIdx===s.turnIdx&&!s.finished;
+ const secLeft=()=>Math.max(0,Math.ceil(((s.turnDeadline||Date.now())-Date.now())/1000));
+ const tileFill=t=>{
+  if(t.kind==="start"||t.kind==="finish")return"#ffe680";
+  if(t.kind==="minus")return"#ffe3ea";
+  if(t.kind==="extra")return"#e0f7ff";
+  if(t.kind==="skip")return"#edf0f7";
+  if(t.kind==="rainbow")return"url(#kpRainbow)";
+  if(t.kind==="disco")return"#fff0c7";
+  return"#ffffff";
+ };
+ const tileStroke=t=>{
+  if(t.kind==="start"||t.kind==="finish")return"#d49300";
+  if(t.kind==="minus")return"#d6456b";
+  if(t.kind==="extra")return"#1f8ec7";
+  if(t.kind==="skip")return"#7883a0";
+  if(t.kind==="rainbow")return"#d9489b";
+  if(t.kind==="disco")return"#d97706";
+  return KP_ZONES[t.zone].border;
+ };
+ const zonesSvg=Object.entries(KP_ZONES).map(([,z])=>`
+  <g>
+   <rect x="16" y="${z.y}" width="608" height="110" rx="18" fill="${z.bg}" stroke="${z.border}" stroke-width="2.5"/>
+   <text x="28" y="${z.y+21}" font-size="12" font-weight="700" fill="${z.ink}">${z.icon} ${esc(z.name.toUpperCase())}</text>
+   <image href="${esc(z.s[0])}" x="536" y="${z.y+4}" width="32" height="32"/>
+   <image href="${esc(z.s[1])}" x="576" y="${z.y+4}" width="32" height="32"/>
+  </g>`).join("");
+ const tilesSvg=s.tiles.map(t=>{
+  const {x,y}=kpCoords(t.id);
+  return `<g>
+   <rect x="${x-29}" y="${y-25}" width="58" height="50" rx="10" fill="${tileFill(t)}" stroke="${tileStroke(t)}" stroke-width="2"/>
+   <text x="${x-23}" y="${y-13}" font-size="8.5" font-weight="700" fill="#415a77">${t.id}</text>
+   <text x="${x}" y="${y+3}" font-size="16" text-anchor="middle">${t.icon}</text>
+   <text x="${x}" y="${y+19}" font-size="8.2" font-weight="700" text-anchor="middle" fill="#183047">${esc(t.sub)}</text>
+  </g>`;
+ }).join("");
+ const offsets=[[[0,0]],[[-11,-5],[11,5]],[[-12,-7],[12,-7],[0,10]],[[-12,-8],[12,-8],[-12,10],[12,10]]];
+ const tokensHtml=s.players.map((p,idx)=>{
+  const pos=kpCoords(p.pos),same=s.players.filter(q=>q.pos===p.pos),si=same.findIndex(q=>q.id===p.id);
+  const [ox,oy]=(offsets[same.length-1]||offsets[0])[si]||[0,0];
+  return `<div class="kp-tok${idx===s.turnIdx&&!s.finished?" active":""}" style="left:${((pos.x+ox)/640*100).toFixed(2)}%;top:${((pos.y+oy)/484*100).toFixed(2)}%;border:3px solid ${p.color}" title="${esc(p.name)} · ${p.score} pts"><img src="${esc(avSrc(p.avatar))}" alt="${esc(p.name)}"></div>`;
+ }).join("");
+ const voted=(s.rematchVotes||[]).includes(me.id);
+ $("#gm").innerHTML=`<div class="kp-wrap">
+  <div class="kp-hud card">
+   <div><b>${s.finished?`🏆 ${esc(s.winner)} wins Kawaii Path!`:`${esc(curP.name)}'s turn`}</b> <span class="chip">${myIdx>=0?"Player "+(myIdx+1):"Spectator (read-only)"}</span></div>
+   <span class="note">🍎 +2 pts · ⭐ +3 pts · Finish +5 bonus · High score wins</span>
+  </div>
+  <div class="kp-players">
+   ${s.players.map((p,i)=>`<div class="kp-pcard${i===s.turnIdx&&!s.finished?" turn":""}">
+    <img src="${esc(avSrc(p.avatar))}" alt="" style="border-color:${p.color}">
+    <div class="kp-pmeta"><b>${esc(p.name)}</b> ${p.id===s.firstFinisher?"🏁":""}${p.skip>0?" 💤":""}<br><b>${p.score} pts</b> · 🍎 ${p.apples} · ⭐ ${p.stars} · Tile ${p.pos}/31</div>
+   </div>`).join("")}
+  </div>
+  <div class="kp-controls">
+   <div class="row" style="margin:0">
+    ${!s.finished?`<button type="button" class="kp-roll-btn" id="kp-roll" ${isMyTurn?"":"disabled"}>${isMyTurn?"Roll Dice 🎲":"Wait for "+esc(curP.name)}</button>`:`<button type="button" id="kp-rematch" ${myIdx<0||voted?"disabled":""}>${myIdx<0?"Race finished":voted?"Waiting for rematch...":"Play Again (Rotate Turn)"}</button>`}
+    <span class="kp-dice">${s.lastRoll?`🎲 ${esc(s.lastRoll.by)} rolled ${s.lastRoll.roll}`:"🎲 Ready to roll!"}</span>
+   </div>
+   <span class="chip" id="kp-clk">${s.finished?"Finished":"⏰ "+secLeft()+"s"}</span>
+  </div>
+  <div class="kp-board-box" aria-label="Kawaii Path board">
+   <svg viewBox="0 0 640 484" role="img" aria-label="4-zone Kawaii Path race board from Sunny Park to Dreamy Bus Stop">
+    <defs><linearGradient id="kpRainbow" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#ffd6e7"/><stop offset="50%" stop-color="#fff4b8"/><stop offset="100%" stop-color="#d4f0ff"/></linearGradient></defs>
+    ${zonesSvg}
+    <path d="M 52 82 L 584 82 Q 620 82 620 139 Q 620 196 584 196 L 52 196 Q 20 196 20 253 Q 20 310 52 310 L 584 310 Q 620 310 620 367 Q 620 424 584 424 L 52 424" fill="none" stroke="#ffffff" stroke-width="10" stroke-linecap="round"/>
+    <path d="M 52 82 L 584 82 Q 620 82 620 139 Q 620 196 584 196 L 52 196 Q 20 196 20 253 Q 20 310 52 310 L 584 310 Q 620 310 620 367 Q 620 424 584 424 L 52 424" fill="none" stroke="#8ab4d8" stroke-width="3" stroke-dasharray="6 5" stroke-linecap="round"/>
+    ${tilesSvg}
+   </svg>
+   ${tokensHtml}
+  </div>
+  <div class="kp-log" aria-label="Game event log">${(s.log||[]).slice().reverse().map(l=>`<div>${esc(l)}</div>`).join("")}</div>
+ </div>`;
+ $("#kp-roll")?.addEventListener("click",()=>send({t:"game-action",action:"roll"}));
+ $("#kp-rematch")?.addEventListener("click",()=>send({t:"game-action",action:"rematch"}));
+ if(!s.finished){
+  pathClockTick=setInterval(()=>{if(!$("#kp-clk")){clearInterval(pathClockTick);return}$("#kp-clk").textContent="⏰ "+secLeft()+"s"},250);
  }
 }
 async function achievements(){const list=await api("achievements");V().innerHTML=hd("Achievement Shelf")+`<div class="in"><p>Collect badges as you explore Here We Meet!</p><div class="people">${list.map(x=>`<div class="card">${x.earned?"🏅":"🔒"}<b>${esc(x.title)}</b><p>${esc(x.desc)}</p><span class="chip">${x.earned?"Unlocked":"Not yet"}</span></div>`).join("")}</div></div>`}

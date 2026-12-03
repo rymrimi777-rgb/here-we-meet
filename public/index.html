@@ -109,6 +109,25 @@ a{color:var(--link)}img{max-width:100%;display:block}
 .chess-promo{position:fixed;inset:0;z-index:80;background:rgba(10,20,35,.55);display:flex;align-items:center;justify-content:center;padding:12px}
 .chess-promo .card{max-width:340px;width:100%;text-align:center}
 .chess-warn{padding:4px 8px;background:#ffe0e9;color:#8c1133;border:2px solid #e0315c;font-weight:700;font-size:13px}
+.kp-wrap{display:flex;flex-direction:column;gap:10px}
+.kp-hud{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px}
+.kp-players{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:8px}
+.kp-pcard{display:flex;align-items:center;gap:8px;padding:8px 10px;border:2px solid var(--border);background:var(--surface);transition:transform .15s}
+.kp-pcard.turn{box-shadow:0 0 0 3px var(--accent);background:var(--accent-soft)}
+.kp-pcard img{width:34px;height:34px;border-radius:50%;object-fit:cover;border:3px solid var(--border);flex-shrink:0}
+.kp-pmeta{font-size:12px;line-height:1.3;min-width:0}
+.kp-controls{display:flex;flex-wrap:wrap;align-items:center;gap:10px;justify-content:space-between;padding:10px;border:2px solid var(--border);background:var(--surface)}
+.kp-roll-btn{min-height:44px;padding:10px 18px;font-size:15px;font-weight:700}
+.kp-dice{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border:2px dashed var(--accent);background:var(--accent-soft);font-weight:700;font-size:14px}
+.kp-board-box{position:relative;width:100%;max-width:680px;margin:0 auto;border:3px solid var(--border);background:#f4fbff;overflow:hidden;box-shadow:0 4px 12px rgba(20,45,80,.12)}
+.kp-board-box svg{display:block;width:100%;height:auto}
+.kp-tok{position:absolute;width:32px;height:32px;border-radius:50%;transform:translate(-50%,-50%);transition:left .35s ease,top .35s ease;pointer-events:none;z-index:4;box-shadow:0 2px 6px rgba(0,0,0,.3);background:#fff}
+.kp-tok img{width:100%;height:100%;border-radius:50%;object-fit:cover;display:block}
+.kp-tok.active{z-index:6;animation:kpBob 1s ease-in-out infinite alternate}
+@keyframes kpBob{from{transform:translate(-50%,-50%) scale(1)}to{transform:translate(-50%,-62%) scale(1.12)}}
+.kp-log{max-height:110px;overflow-y:auto;font-size:12px;padding:6px 10px;border:2px solid var(--border);background:var(--surface)}
+.kp-log div{padding:2px 0;border-bottom:1px dashed var(--accent-soft)}
+@media (max-width:520px){.kp-tok{width:24px;height:24px}}
 body[data-view="soon"] .home{display:none}body[data-view="soon"] .soon{display:block}
 footer{padding:14px;text-align:center;font-size:12px;border-top:2px dashed var(--border);background:var(--accent-soft);color:var(--text)}
 :focus-visible{outline:3px solid #4bb8e0;outline-offset:2px}
@@ -205,17 +224,16 @@ footer{padding:14px;text-align:center;font-size:12px;border-top:2px dashed var(-
      <a class="game" href="#game-plaza"><img src="assets/web/games/rocket.jpg" alt=""><b>Memory Match</b></a>
      <a class="game" href="#game-plaza"><img src="assets/web/games/plane.jpg" alt=""><b>Find the Difference</b></a>
      <a class="game" href="#game-plaza"><img src="assets/web/games/poster.jpg" alt=""><b>Quiz Room</b></a>
-     <a class="game" href="#game-plaza"><img src="assets/chess/pieces/wK.png" alt="" style="object-fit:contain;background:#ffc4e1;padding:10px"><b>Chess Room</b></a></div>
-     <p class="note in" style="margin:0">Live room counts appear once the multiplayer server is running.</p></section>
+     <a class="game" href="#game-plaza"><img src="assets/chess/pieces/wK.png" alt="" style="object-fit:contain;background:#ffc4e1;padding:10px"><b>Chess Room</b></a>
+     <a class="game" href="#game-plaza"><img src="assets/stickers/pompompurin.png" alt="" style="object-fit:contain;background:#fff4d6;padding:10px"><b>Kawaii Path</b></a></div>
+     <p class="note in" style="margin:0">Open a room in Game Plaza to see live players and active tables.</p></section>
 
-   <section class="box lav"><h2>Community activity</h2><ul class="feed">
-     <li><img src="assets/web/stickers/keroppi-party.png" alt=""><span><b>Keroppi</b> finished a 24-piece puzzle <span class="chip">sample</span></span></li>
-     <li><img src="assets/web/stickers/tuxedosam.png" alt=""><span><b>Tuxedosam</b> shared a coloring page <span class="chip">sample</span></span></li>
-     <li><img src="assets/web/stickers/melody.png" alt=""><span><b>My Melody</b> wrote a new diary entry <span class="chip">sample</span></span></li></ul></section>
+   <section class="box lav"><h2>Community activity</h2><ul class="feed" id="home-feed">
+     <li><img src="assets/stickers/melody.png" alt=""><span>Sign in to see live community posts, journal entries, and friend updates.</span></li></ul></section>
 
-   <section class="box"><h2>Recently updated profiles</h2><div class="people">
-     <div><img src="assets/web/stickers/melody.png" alt="">Melody</div><div><img src="assets/web/stickers/keroppi.png" alt="">Keroppi</div>
-     <div><img src="assets/web/stickers/tuxedosam.png" alt="">Sam</div><div><img src="assets/web/stickers/kitty-strawberry.png" alt="">Kitty</div></div></section>
+   <section class="box"><h2>Kawaii Path &amp; Plaza highlights</h2><div class="people">
+     <div><img src="assets/stickers/keroppi.png" alt="">Sunny Park</div><div><img src="assets/stickers/pompompurin.png" alt="">Cozy Cafe</div>
+     <div><img src="assets/stickers/melody.png" alt="">Strawberry House</div><div><img src="assets/stickers/tuxedosam.png" alt="">Bus Stop</div></div></section>
 
    <section class="box"><h2>Featured users</h2><div class="in gingham"><div class="bulletin" style="background:var(--paper)">
      <p style="margin:0"><b>Your page could be here.</b> Featured pages are picked from the most decorated corners of the town.</p></div></div></section>
@@ -227,8 +245,8 @@ footer{padding:14px;text-align:center;font-size:12px;border-top:2px dashed var(-
  <aside>
   <nav class="box menu" aria-label="Site menu"><h2>Sitely</h2><div id="menu"></div></nav>
   <section class="box blue"><h2>Latest announcements</h2><ul class="list">
-    <li>Original sticker shelf: 7 characters</li><li>Coloring pages: 5 templates</li><li>Spot-the-difference: 3 pairs</li></ul></section>
-  <section class="box"><h2>Popular rooms</h2><ul class="list"><li>No rooms yet — be the first host.</li></ul></section>
+    <li>22 transparent PNG stickers ready</li><li>8 multiplayer games including Chess &amp; Kawaii Path</li><li>Coloring pages &amp; spot-the-difference</li></ul></section>
+  <section class="box"><h2>Live rooms</h2><ul class="list" id="home-rooms"><li>Open Game Plaza to host or join a room.</li></ul></section>
  </aside>
 </main>
 <footer>Here We Meet · community beta · make a page, meet friends & play together</footer>
@@ -238,7 +256,7 @@ footer{padding:14px;text-align:center;font-size:12px;border-top:2px dashed var(-
 <button type="button" id="friends-toggle" class="friends-fab" hidden aria-expanded="false" aria-controls="friends-panel">Friends</button>
 
 <script>
-const S={home:["Home"],"my-space":["My Space",2,"Your personal homepage: avatar, bio, music, widgets and friends."],community:["Community",2,"Posts, comments, likes, following and discovering new people."],gallery:["Gallery",2,"Photo albums and shared artwork."],diary:["Diary",2,"Daily entries, public or private."],friends:["Friends",2,"Requests, friend list and online status."],messages:["Messages",2,"Private chats with unread badges."],guestbook:["Guestbook",2,"Leave notes on someone’s page."],"game-plaza":["Game Plaza",4,"Six playable games, shared rooms, achievements and player scores."],"gaming-profile":["Gaming Profile"],"achievements":["Achievements"],customize:["Customize",2,"Backgrounds, stickers, GIFs, colors and widget layout."]};
+const S={home:["Home"],"my-space":["My Space",2,"Your personal homepage: avatar, bio, music, widgets and friends."],community:["Community",2,"Posts, comments, likes, following and discovering new people."],gallery:["Gallery",2,"Photo albums and shared artwork."],diary:["Diary",2,"Daily entries, public or private."],friends:["Friends",2,"Requests, friend list and online status."],messages:["Messages",2,"Private chats with unread badges."],guestbook:["Guestbook",2,"Leave notes on someone’s page."],"game-plaza":["Game Plaza",4,"Eight playable games including Chess Room and Kawaii Path, shared rooms, achievements and player scores."],"gaming-profile":["Gaming Profile"],"achievements":["Achievements"],customize:["Customize",2,"Backgrounds, stickers, GIFs, colors and widget layout."]};
 const tabs=document.getElementById("tabs"),menu=document.getElementById("menu");
 for(const k in S){for(const [el,wrap] of [[tabs,"li"],[menu,""]]){const a=document.createElement("a");a.href="#"+k;a.textContent=S[k][0];a.dataset.k=k;if(wrap){const li=document.createElement("li");li.append(a);el.append(li)}else el.append(a)}}
 function route(){const k=(location.hash||"#home").slice(1),v=S[k.split("/")[0]]||S.home,key=S[k.split("/")[0]]?k.split("/")[0]:"home";
