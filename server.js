@@ -3,6 +3,8 @@ const express=require("express"),fs=require("fs"),path=require("path"),crypto=re
 const {DatabaseSync}=require("node:sqlite"),{WebSocketServer}=require("ws");
 const dbPath=process.env.DATABASE_PATH||path.join(__dirname,"hwm.db");
 fs.mkdirSync(path.dirname(dbPath),{recursive:true});
+const uploadsDir=process.env.UPLOADS_DIR||path.join(path.dirname(dbPath),"uploads");
+fs.mkdirSync(uploadsDir,{recursive:true});
 const db=new DatabaseSync(dbPath);
 db.exec("PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000;");
 db.exec(`CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY,name TEXT UNIQUE COLLATE NOCASE,salt TEXT,hash TEXT,avatar TEXT DEFAULT 'stickers/melody.png',bio TEXT DEFAULT '',bg TEXT DEFAULT '',color TEXT DEFAULT '#f4679f',seen INTEGER DEFAULT 0);
@@ -42,7 +44,17 @@ app.get(["/","/index.html"],(req,res)=>{
  res.setHeader("Cache-Control","no-store");
  res.type("html").send(html);
 });
+app.use("/uploads",express.static(uploadsDir,{maxAge:"7d"}));
 app.use(express.static(path.join(__dirname,"public"),{maxAge:"1h"}));
+function detectImageExt(buf){
+ if(!Buffer.isBuffer(buf)||buf.length<12)return null;
+ if(buf[0]===0x89&&buf[1]===0x50&&buf[2]===0x4e&&buf[3]===0x47&&buf[4]===0x0d&&buf[5]===0x0a&&buf[6]===0x1a&&buf[7]===0x0a)return "png";
+ if(buf[0]===0xff&&buf[1]===0xd8&&buf[2]===0xff)return "jpg";
+ if(buf.toString("ascii",0,4)==="RIFF"&&buf.toString("ascii",8,12)==="WEBP")return "webp";
+ return null;
+}
+function deleteOldUpload(av){if(typeof av==="string"&&av.startsWith("/uploads/"))fs.rmSync(path.join(uploadsDir,path.basename(av)),{force:true})}
+function syncRoomAvatar(uid,av){for(const r of rooms.values()){const pl=r.players.get(uid);if(pl){pl.avatar=av;cast(r,{t:"room",room:pub(r)})}}}
 const hash=(p,s)=>crypto.scryptSync(p,s,32).toString("hex");
 const tokHash=t=>process.env.SESSION_SECRET?crypto.createHmac("sha256",process.env.SESSION_SECRET).update(t).digest("hex"):crypto.createHash("sha256").update(t).digest("hex");
 const ck=h=>Object.fromEntries((h||"").split(/;\s*/).filter(Boolean).map(c=>{const s=c.trim(),i=s.indexOf("=");return i<0?[s,""]:[s.slice(0,i),s.slice(i+1)]}));
@@ -70,28 +82,57 @@ app.get("/api/user/:name",need,(req,res)=>{const u=one("SELECT id,name,avatar,bi
  res.json({...u,online:isOn(u.id),friend:f?(f.status==="ok"?"friends":f.a===req.me.id?"sent":"received"):"none",
   guestbook:q("SELECT g.id,g.text,g.ts,u.name,u.avatar FROM guest g JOIN users u ON u.id=g.from_uid WHERE g.to_uid=? ORDER BY g.id DESC LIMIT 30",u.id),
   best:q("SELECT game,MAX(score) s FROM scores WHERE uid=? GROUP BY game",u.id)})});
-app.put("/api/me",need,(req,res)=>{const b=req.body&&typeof req.body==="object"?req.body:{},okA=/^(stickers|backgrounds)\/[a-zA-Z0-9_-]+\.(png|jpe?g|gif|webp)$/i;
+app.put("/api/me",need,(req,res)=>{const b=req.body&&typeof req.body==="object"?req.body:{};
+ const okA=/^(stickers|backgrounds)\/[a-zA-Z0-9_-]+\.(png|jpe?g|gif|webp)$/i;
+ const okUp=/^\/uploads\/[a-f0-9]{32}\.(png|jpg|webp)$/i;
+ const nextAv=(okA.test(b.avatar)||okUp.test(b.avatar))?b.avatar:req.me.avatar;
  const tc=/^#[0-9a-f]{6}$/i.test(b.theme_color)?b.theme_color:(/^#[0-9a-f]{6}$/i.test(b.color)?b.color:(req.me.theme_color||"#2d76a8"));
  const tm=b.theme_mode==="night"?"night":b.theme_mode==="day"?"day":(req.me.theme_mode||"day");
  const tp=/^[a-z0-9-]{1,32}$/i.test(String(b.theme_preset||""))?String(b.theme_preset):(req.me.theme_preset||"calm-blue");
  const c=/^#[0-9a-f]{6}$/i.test(b.color)?b.color:tc;
- run("UPDATE users SET bio=?,avatar=?,bg=?,color=?,theme_color=?,theme_mode=?,theme_preset=? WHERE id=?",clean(b.bio,300),okA.test(b.avatar)?b.avatar:req.me.avatar,okA.test(b.bg)||b.bg===""?b.bg:req.me.bg,c,tc,tm,tp,req.me.id);res.json({ok:1})});
-app.get("/api/posts",need,(req,res)=>res.json(q(`SELECT p.id,p.text,p.ts,u.name,u.avatar,(SELECT COUNT(*) FROM likes WHERE pid=p.id) likes,(SELECT COUNT(*) FROM likes WHERE pid=p.id AND uid=?) mine FROM posts p JOIN users u ON u.id=p.uid WHERE p.uid NOT IN(SELECT a FROM blocks WHERE b=?) ORDER BY p.id DESC LIMIT 40`,req.me.id,req.me.id).map(p=>({...p,comments:q("SELECT c.text,u.name FROM comments c JOIN users u ON u.id=c.uid WHERE pid=? ORDER BY c.id LIMIT 20",p.id)}))));
+ if(nextAv!==req.me.avatar&&!nextAv.startsWith("/uploads/"))deleteOldUpload(req.me.avatar);
+ run("UPDATE users SET bio=?,avatar=?,bg=?,color=?,theme_color=?,theme_mode=?,theme_preset=? WHERE id=?",clean(b.bio,300),nextAv,okA.test(b.bg)||b.bg===""?b.bg:req.me.bg,c,tc,tm,tp,req.me.id);
+ if(nextAv!==req.me.avatar)syncRoomAvatar(req.me.id,nextAv);
+ res.json({ok:1,avatar:nextAv})});
+app.post("/api/me/avatar",need,(req,res,next)=>{
+ express.raw({type:"*/*",limit:"2mb"})(req,res,err=>{
+  if(err)return res.status(err.status===413?413:400).json({error:err.status===413?"Image must be 2 MB or smaller":"Invalid image upload"});
+  next();
+ });
+},(req,res)=>{
+ const buf=req.body;
+ if(!Buffer.isBuffer(buf)||!buf.length)return res.status(400).json({error:"Choose an image file first"});
+ if(buf.length>2*1024*1024)return res.status(413).json({error:"Image must be 2 MB or smaller"});
+ const ext=detectImageExt(buf);
+ if(!ext)return res.status(400).json({error:"Unsupported image format (PNG, JPG, or WEBP only)"});
+ const fname=crypto.randomBytes(16).toString("hex")+"."+ext;
+ fs.writeFileSync(path.join(uploadsDir,fname),buf);
+ const nextAv="/uploads/"+fname;
+ deleteOldUpload(req.me.avatar);
+ run("UPDATE users SET avatar=? WHERE id=?",nextAv,req.me.id);
+ syncRoomAvatar(req.me.id,nextAv);
+ res.json({ok:1,avatar:nextAv});
+});
+app.get("/api/posts",need,(req,res)=>res.json(q(`SELECT p.id,p.text,p.ts,u.name,u.avatar,(SELECT COUNT(*) FROM likes WHERE pid=p.id) likes,(SELECT COUNT(*) FROM likes WHERE pid=p.id AND uid=?) mine FROM posts p JOIN users u ON u.id=p.uid WHERE p.uid NOT IN(SELECT a FROM blocks WHERE b=?) ORDER BY p.id DESC LIMIT 40`,req.me.id,req.me.id).map(p=>({...p,comments:q("SELECT c.text,u.name,u.avatar FROM comments c JOIN users u ON u.id=c.uid WHERE pid=? ORDER BY c.id LIMIT 20",p.id)}))));
 app.post("/api/posts",need,(req,res)=>{const t=clean(req.body.text,500);if(!t)return res.status(400).json({error:"Write something first"});run("INSERT INTO posts(uid,text,ts) VALUES(?,?,?)",req.me.id,t,Date.now());res.json({ok:1})});
 app.post("/api/posts/:id/like",need,(req,res)=>{const id=+req.params.id;one("SELECT 1 FROM likes WHERE pid=? AND uid=?",id,req.me.id)?run("DELETE FROM likes WHERE pid=? AND uid=?",id,req.me.id):run("INSERT INTO likes VALUES(?,?)",id,req.me.id);res.json({ok:1})});
 app.post("/api/posts/:id/comment",need,(req,res)=>{const t=clean(req.body.text,300);if(!t)return res.status(400).json({error:"Empty comment"});run("INSERT INTO comments(pid,uid,text,ts) VALUES(?,?,?,?)",+req.params.id,req.me.id,t,Date.now());res.json({ok:1})});
 app.post("/api/guestbook/:name",need,(req,res)=>{const u=one("SELECT id FROM users WHERE name=?",req.params.name),t=clean(req.body.text,200);if(!u||!t)return res.status(400).json({error:"Cannot sign"});
  if(one("SELECT 1 FROM blocks WHERE a=? AND b=?",u.id,req.me.id))return res.status(403).json({error:"Blocked"});run("INSERT INTO guest(to_uid,from_uid,text,ts) VALUES(?,?,?,?)",u.id,req.me.id,t,Date.now());res.json({ok:1})});
 app.get("/api/friends",need,(req,res)=>{const m=req.me.id,r=q("SELECT u.id,u.name,u.avatar,f.status,f.a FROM friends f JOIN users u ON u.id=(CASE WHEN f.a=? THEN f.b ELSE f.a END) WHERE f.a=? OR f.b=?",m,m,m);
- res.json({friends:r.filter(x=>x.status==="ok").map(x=>({id:x.id,name:x.name,avatar:x.avatar,online:isOn(x.id)})),requests:r.filter(x=>x.status==="wait"&&x.a!==m).map(x=>({id:x.id,name:x.name,avatar:x.avatar}))})});
+ const blocked=q("SELECT u.id,u.name,u.avatar FROM blocks b JOIN users u ON u.id=b.b WHERE b.a=?",m);
+ res.json({friends:r.filter(x=>x.status==="ok").map(x=>({id:x.id,name:x.name,avatar:x.avatar,online:isOn(x.id)})),requests:r.filter(x=>x.status==="wait"&&x.a!==m).map(x=>({id:x.id,name:x.name,avatar:x.avatar})),blocked})});
 app.post("/api/friends/:name",need,(req,res)=>{const u=one("SELECT id FROM users WHERE name=?",req.params.name);if(!u||u.id===req.me.id)return res.status(400).json({error:"Cannot add"});
+ if(one("SELECT 1 FROM blocks WHERE (a=? AND b=?) OR (a=? AND b=?)",req.me.id,u.id,u.id,req.me.id))return res.status(403).json({error:"Cannot add blocked user"});
  const inc=one("SELECT 1 FROM friends WHERE a=? AND b=? AND status='wait'",u.id,req.me.id);
  if(inc)run("UPDATE friends SET status='ok' WHERE a=? AND b=?",u.id,req.me.id);else run("INSERT OR IGNORE INTO friends VALUES(?,?,'wait')",req.me.id,u.id);
- push(u.id,{t:"note",text:req.me.name+(inc?" accepted your friend request":" sent you a friend request")});res.json({ok:1})});
-app.post("/api/block/:name",need,(req,res)=>{const u=one("SELECT id FROM users WHERE name=?",req.params.name);if(u){run("INSERT OR IGNORE INTO blocks VALUES(?,?)",req.me.id,u.id);run("DELETE FROM friends WHERE (a=? AND b=?) OR (a=? AND b=?)",req.me.id,u.id,u.id,req.me.id)}res.json({ok:1})});
+ push(u.id,{t:"note",text:req.me.name+(inc?" accepted your friend request":" sent you a friend request")});push(u.id,{t:"friends-refresh"});push(req.me.id,{t:"friends-refresh"});res.json({ok:1})});
+app.delete("/api/friends/:name",need,(req,res)=>{const u=one("SELECT id FROM users WHERE name=?",req.params.name);if(u){run("DELETE FROM friends WHERE (a=? AND b=?) OR (a=? AND b=?)",req.me.id,u.id,u.id,req.me.id);push(u.id,{t:"friends-refresh"})}push(req.me.id,{t:"friends-refresh"});res.json({ok:1})});
+app.post("/api/block/:name",need,(req,res)=>{const u=one("SELECT id FROM users WHERE name=?",req.params.name);if(u){run("INSERT OR IGNORE INTO blocks VALUES(?,?)",req.me.id,u.id);run("DELETE FROM friends WHERE (a=? AND b=?) OR (a=? AND b=?)",req.me.id,u.id,u.id,req.me.id);push(u.id,{t:"friends-refresh"})}push(req.me.id,{t:"friends-refresh"});res.json({ok:1})});
+app.post("/api/unblock/:name",need,(req,res)=>{const u=one("SELECT id FROM users WHERE name=?",req.params.name);if(u)run("DELETE FROM blocks WHERE a=? AND b=?",req.me.id,u.id);push(req.me.id,{t:"friends-refresh"});res.json({ok:1})});
 app.post("/api/report",need,(req,res)=>{run("INSERT INTO reports(uid,target,reason,ts) VALUES(?,?,?,?)",req.me.id,clean(req.body.target,60),clean(req.body.reason,300),Date.now());res.json({ok:1})});
-app.get("/api/messages/:name",need,(req,res)=>{const u=one("SELECT id FROM users WHERE name=?",req.params.name);if(!u)return res.json([]);run("UPDATE msgs SET read=1 WHERE a=? AND b=?",u.id,req.me.id);
- res.json(q("SELECT a=? mine,text,ts FROM msgs WHERE (a=? AND b=?) OR (a=? AND b=?) ORDER BY id DESC LIMIT 60",req.me.id,req.me.id,u.id,u.id,req.me.id).reverse())});
+app.get("/api/messages/:name",need,(req,res)=>{const u=one("SELECT id,avatar FROM users WHERE name=?",req.params.name);if(!u)return res.json([]);run("UPDATE msgs SET read=1 WHERE a=? AND b=?",u.id,req.me.id);
+ res.json(q("SELECT a=? mine,text,ts FROM msgs WHERE (a=? AND b=?) OR (a=? AND b=?) ORDER BY id DESC LIMIT 60",req.me.id,req.me.id,u.id,u.id,req.me.id).reverse().map(m=>({...m,avatar:m.mine?req.me.avatar:u.avatar})))});
 app.get("/api/inbox",need,(req,res)=>res.json(q("SELECT u.name,u.avatar,COUNT(*) unread FROM msgs m JOIN users u ON u.id=m.a WHERE m.b=? AND m.read=0 GROUP BY u.id",req.me.id)));
 // ---- gaming profiles, achievements and score history ----
 const ACHIEVEMENTS=[["first-room","Room host","Create your first game room."],["first-win","First victory","Finish a game."],["puzzle-fan","Puzzle fan","Finish 3 games."],["social-player","Social player","Play a game with another person."]];
@@ -101,6 +142,11 @@ app.get("/api/achievements",need,(req,res)=>res.json(ACHIEVEMENTS.map(([key,titl
 
 // ---- realtime ----
 function push(uid,o){for(const w of online.get(uid)||[])if(w.readyState===1)w.send(JSON.stringify(o))}
+function notifyFriendsPresence(uid,isOnline){
+ for(const row of q("SELECT CASE WHEN a=? THEN b ELSE a END fid FROM friends WHERE (a=? OR b=?) AND status='ok'",uid,uid,uid)){
+  push(row.fid,{t:"presence",uid,online:isOnline});
+ }
+}
 const validateMsg=(raw,max,label)=>{const tx=String(raw??"").trim();if(!tx)return{err:label+" cannot be empty"};if(tx.length>max)return{err:label+" is too long (max "+max+" characters)"};return{text:tx}};
 const normHost=h=>String(h||"").split(",")[0].trim().toLowerCase().replace(/:(80|443)$/,"");
 const allowedOrigins=new Set(String(process.env.ALLOWED_ORIGINS||"").split(",").map(s=>s.trim().toLowerCase()).filter(Boolean));
@@ -116,16 +162,16 @@ function finishGame(r,game,scores){for(const [id,p] of r.players){const score=Nu
 app.get("/api/rooms",need,(req,res)=>res.json([...rooms.values()].filter(r=>r.pub).map(pub)));
 const wss=new WebSocketServer({server:srv,path:"/ws",maxPayload:65536});
 const hb=setInterval(()=>{for(const w of wss.clients){if(!w.isAlive){w.terminate();continue}w.isAlive=false;w.ping()}},30000).unref();
-wss.on("connection",(ws,req)=>{const origin=req.headers.origin;const expectedHost=normHost(req.headers["x-forwarded-host"]||req.headers.host);if(origin){try{const u=new URL(origin);const okOrigin=normHost(u.host)===expectedHost||allowedOrigins.has(u.origin.toLowerCase())||allowedOrigins.has(normHost(u.host));if(!okOrigin)return ws.close(1008,"Origin not allowed")}catch{return ws.close(1008,"Bad origin")}}const me=who(req);if(!me)return ws.close(1008,"Please log in");ws.me=me;ws.isAlive=true;ws.on("pong",()=>{ws.isAlive=true});(online.get(me.id)||online.set(me.id,new Set()).get(me.id)).add(ws);
+wss.on("connection",(ws,req)=>{const origin=req.headers.origin;const expectedHost=normHost(req.headers["x-forwarded-host"]||req.headers.host);if(origin){try{const u=new URL(origin);const okOrigin=normHost(u.host)===expectedHost||allowedOrigins.has(u.origin.toLowerCase())||allowedOrigins.has(normHost(u.host));if(!okOrigin)return ws.close(1008,"Origin not allowed")}catch{return ws.close(1008,"Bad origin")}}const me=who(req);if(!me)return ws.close(1008,"Please log in");ws.me=me;ws.isAlive=true;ws.on("pong",()=>{ws.isAlive=true});const set=online.get(me.id)||online.set(me.id,new Set()).get(me.id);const firstConn=!set.size;set.add(ws);if(firstConn)notifyFriendsPresence(me.id,true);
  const leave=(immediate=true)=>{const rid=ws.room;if(!rid)return;const r=rooms.get(rid);ws.room=null;if(!r)return;if(immediate){clearLeaveTimer(rid,me.id);r.players.delete(me.id);if(!r.players.size)rooms.delete(r.id);else{if(r.host===me.id)r.host=[...r.players.keys()][0];cast(r,{t:"room",room:pub(r)})}return}if(hasRoomSocket(rid,me.id,ws))return;cast(r,{t:"room",room:pub(r)});clearLeaveTimer(rid,me.id);leaveTimers.set(rid+":"+me.id,setTimeout(()=>{leaveTimers.delete(rid+":"+me.id);const cur=rooms.get(rid);if(!cur||hasRoomSocket(rid,me.id))return;cur.players.delete(me.id);if(!cur.players.size)rooms.delete(cur.id);else{if(cur.host===me.id)cur.host=[...cur.players.keys()][0];cast(cur,{t:"room",room:pub(cur)})}},15000).unref())};
  ws.on("message",raw=>{let m;try{m=JSON.parse(raw)}catch{return ws.send(JSON.stringify({t:"err",text:"Invalid message format"}))}
   if(!m||typeof m!=="object")return;
-  if(m.t==="dm"){const v=validateMsg(m.text,500,"Message");if(v.err)return ws.send(JSON.stringify({t:"err",text:v.err}));const u=one("SELECT id,name FROM users WHERE name=?",clean(m.to,16));if(!u)return ws.send(JSON.stringify({t:"err",text:"User not found"}));if(one("SELECT 1 FROM blocks WHERE a=? AND b=?",u.id,me.id))return ws.send(JSON.stringify({t:"err",text:"Cannot send message to this user"}));const ts=Date.now();run("INSERT INTO msgs(a,b,text,ts) VALUES(?,?,?,?)",me.id,u.id,v.text,ts);push(u.id,{t:"dm",from:me.name,text:v.text,ts});push(me.id,{t:"dm",from:u.name,mine:1,text:v.text,ts});return}
+  if(m.t==="dm"){const v=validateMsg(m.text,500,"Message");if(v.err)return ws.send(JSON.stringify({t:"err",text:v.err}));const u=one("SELECT id,name FROM users WHERE name=?",clean(m.to,16));if(!u)return ws.send(JSON.stringify({t:"err",text:"User not found"}));if(one("SELECT 1 FROM blocks WHERE a=? AND b=?",u.id,me.id))return ws.send(JSON.stringify({t:"err",text:"Cannot send message to this user"}));const av=one("SELECT avatar FROM users WHERE id=?",me.id)?.avatar||me.avatar;const ts=Date.now();run("INSERT INTO msgs(a,b,text,ts) VALUES(?,?,?,?)",me.id,u.id,v.text,ts);push(u.id,{t:"dm",from:me.name,avatar:av,text:v.text,ts});push(me.id,{t:"dm",from:u.name,mine:1,avatar:av,text:v.text,ts});return}
   if(m.t==="create"){if(!GAMES[m.game])return ws.send(JSON.stringify({t:"err",text:"Unknown game"}));leave(true);const r={id:code(),name:clean(m.name,24)||me.name+"'s room",game:m.game,pub:!!m.pub,host:me.id,players:new Map(),chat:[],state:null};rooms.set(r.id,r);award(me.id,"first-room");m={t:"join",id:r.id}}
   if(m.t==="join"){const rid=String(m.id||"").trim().toUpperCase();const r=rooms.get(rid);if(!r)return ws.send(JSON.stringify({t:"err",code:"NO_ROOM",text:"Room not found"}));if(r.players.size>=8&&!r.players.has(me.id))return ws.send(JSON.stringify({t:"err",text:"Room is full"}));
-   if(ws.room&&ws.room!==r.id)leave(true);clearLeaveTimer(r.id,me.id);const prev=r.players.get(me.id);r.players.set(me.id,{name:me.name,avatar:me.avatar,ready:prev?prev.ready:false});ws.room=r.id;cast(r,{t:"room",room:pub(r)});ws.send(JSON.stringify({t:"joined",room:pub(r),chat:r.chat,state:r.state}));return}
+   if(ws.room&&ws.room!==r.id)leave(true);clearLeaveTimer(r.id,me.id);const prev=r.players.get(me.id);const av=one("SELECT avatar FROM users WHERE id=?",me.id)?.avatar||me.avatar;r.players.set(me.id,{name:me.name,avatar:av,ready:prev?prev.ready:false});ws.room=r.id;cast(r,{t:"room",room:pub(r)});ws.send(JSON.stringify({t:"joined",room:pub(r),chat:r.chat,state:r.state}));return}
   const r=rooms.get(ws.room);
-  if(m.t==="chat"){if(!r)return ws.send(JSON.stringify({t:"err",code:"NO_ROOM",text:"Not connected to this room — rejoining..."}));const v=validateMsg(m.text,200,"Message");if(v.err)return ws.send(JSON.stringify({t:"err",text:v.err}));const c={name:me.name,text:v.text,ts:Date.now()};r.chat.push(c);r.chat=r.chat.slice(-50);return cast(r,{t:"chat",...c})}
+  if(m.t==="chat"){if(!r)return ws.send(JSON.stringify({t:"err",code:"NO_ROOM",text:"Not connected to this room — rejoining..."}));const v=validateMsg(m.text,200,"Message");if(v.err)return ws.send(JSON.stringify({t:"err",text:v.err}));const av=one("SELECT avatar FROM users WHERE id=?",me.id)?.avatar||me.avatar;const c={name:me.name,avatar:av,text:v.text,ts:Date.now()};r.chat.push(c);r.chat=r.chat.slice(-50);return cast(r,{t:"chat",...c})}
   if(!r)return ws.send(JSON.stringify({t:"err",code:"NO_ROOM",text:"Not connected to this room"}));
   if(m.t==="leave")return leave(true);
   if(m.t==="invite"){const u=one("SELECT id FROM users WHERE name=?",m.to);if(u)push(u.id,{t:"invite",from:me.name,room:r.id,name:r.name});return}
@@ -156,7 +202,7 @@ wss.on("connection",(ws,req)=>{const origin=req.headers.origin;const expectedHos
    if(all){const score=Math.max(10,Math.round(10000/((Date.now()-r.state.t0)/1000)));const sc={};for(const [,pl] of r.players)sc[pl.name]=score;finishGame(r,"jigsaw",sc)}return}
   if(m.t==="stroke"&&r.game==="coloring"){const s={n:me.name,c:/^#[0-9a-f]{6}$/i.test(m.c)?m.c:"#000000",w:Math.min(40,+m.w||6),p:(m.p||[]).slice(0,200).map(Number)};r.state.strokes.push(s);return cast(r,{t:"stroke",s},me.id)}
  });
- ws.on("close",()=>{const s=online.get(me.id);if(s){s.delete(ws);if(!s.size)online.delete(me.id)}leave(false)})});
+ ws.on("close",()=>{const s=online.get(me.id);if(s){s.delete(ws);if(!s.size){online.delete(me.id);notifyFriendsPresence(me.id,false)}}leave(false)})});
 const port=Number(process.env.PORT)||3000;
 const host=process.env.IP||process.env.HOST;
 const onReady=()=>console.log("Here We Meet is open on "+(host?host+":":"port ")+port);

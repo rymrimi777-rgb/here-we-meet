@@ -63,10 +63,39 @@ a{color:var(--link)}img{max-width:100%;display:block}
 .swatch{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border:2px solid var(--border);background:var(--surface);color:var(--text);cursor:pointer;font-size:13px;font-weight:700;box-shadow:none !important}
 .swatch i{display:inline-block;width:16px;height:16px;border:1px solid #0004}
 .swatch.sel{outline:3px solid var(--accent);outline-offset:1px}
+.fp-head{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.fp-close{display:none;background:transparent;border:1px solid #fff8;color:#fff;font-weight:700;cursor:pointer;padding:2px 8px;min-height:32px}
+.fp-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-bottom:8px}
+.fp-tab{padding:5px 4px;font-size:12px;font-weight:700;border:2px solid var(--border);background:var(--surface);color:var(--text);cursor:pointer}
+.fp-tab[aria-selected="true"]{background:var(--accent);color:var(--btn-text);border-color:var(--accent-dark)}
+.fp-search{width:100%;padding:6px 8px;margin-bottom:8px;border:2px solid var(--border);background:var(--surface);color:var(--text);font:inherit;font-size:13px}
+.fp-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;max-height:320px;overflow-y:auto}
+.fp-item{border:1px solid var(--border);padding:6px;background:var(--surface);display:flex;flex-direction:column;gap:5px}
+.fp-user{display:flex;align-items:center;gap:6px;min-width:0}
+.fp-user img{width:28px;height:28px;object-fit:cover;border:1px solid var(--border);flex:none;background:var(--surface)}
+.fp-user a{font-weight:700;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-decoration:none}
+.fp-dot{width:9px;height:9px;flex:none;background:#95a7b8;border:1px solid var(--border)}
+.fp-dot.on{background:#2fa86b;border-color:#1c7a49}
+.fp-actions{display:flex;flex-wrap:wrap;gap:4px}
+.fp-actions button,.fp-actions a{font-size:11px;padding:3px 6px;border:1px solid var(--border);background:var(--accent-soft);color:var(--text);text-decoration:none;cursor:pointer;font-weight:700}
+.fp-actions button:disabled{opacity:.5;cursor:not-allowed}
+.friends-fab{display:none}
+.friends-backdrop{display:none}
+#avatar-crop-wrap{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:8px 0}
+#avatar-preview{width:128px;height:128px;border:2px solid var(--border);background:var(--surface);touch-action:none}
 body[data-view="soon"] .home{display:none}body[data-view="soon"] .soon{display:block}
 footer{padding:14px;text-align:center;font-size:12px;border-top:2px dashed var(--border);background:var(--accent-soft);color:var(--text)}
 :focus-visible{outline:3px solid #4bb8e0;outline-offset:2px}
-@media (max-width:860px){.cols{grid-template-columns:1fr}.head .sticker{display:none}.plaza{grid-template-columns:repeat(2,1fr)}.people{grid-template-columns:repeat(2,1fr)}.hello{flex-direction:column;text-align:center}}
+@media (max-width:860px){.cols{grid-template-columns:1fr}.head .sticker{display:none}.plaza{grid-template-columns:repeat(2,1fr)}.people{grid-template-columns:repeat(2,1fr)}.hello{flex-direction:column;text-align:center}
+#friends-panel{position:fixed;top:0;left:0;bottom:0;width:min(330px,88vw);z-index:60;margin:0;overflow-y:auto;transform:translateX(-105%);transition:transform .2s ease;box-shadow:4px 0 20px rgba(0,0,0,.25)}
+#friends-panel.open{transform:translateX(0)}
+.fp-close{display:inline-flex;align-items:center;justify-content:center}
+.friends-fab{display:inline-flex;align-items:center;gap:6px;position:fixed;left:12px;bottom:14px;z-index:50;min-height:44px;padding:10px 14px;border:2px solid var(--accent-dark);background:var(--accent);color:var(--btn-text);font:700 14px inherit;cursor:pointer;box-shadow:0 3px 10px rgba(0,0,0,.2)}
+.friends-fab[hidden]{display:none}
+.friends-backdrop{display:block;position:fixed;inset:0;background:rgba(10,20,35,.48);z-index:55}
+.friends-backdrop[hidden]{display:none}
+.fp-tab,.fp-search,.fp-actions button,.fp-actions a{min-height:38px;display:inline-flex;align-items:center;justify-content:center}
+}
 @media (prefers-reduced-motion:reduce){.news span{animation:none;padding-left:0;white-space:normal}}
 #view button:disabled{opacity:.55;cursor:not-allowed;filter:grayscale(.35)}
 #view table td{min-width:34px}
@@ -132,9 +161,7 @@ footer{padding:14px;text-align:center;font-size:12px;border-top:2px dashed var(-
     <img class="avatar" src="assets/web/stickers/melody.png" alt="Sample avatar" style="background:var(--surface)">
     <p style="margin:0"><b>Welcome, visitor!</b></p><p class="note" style="margin:0"><a href="#my-space">Sign in or create your page</a></p></div></section>
   <section class="box blue"><h2>Calendar</h2><div class="in"><table class="cal" id="cal"></table></div></section>
-  <section class="box lav"><h2>Online friends</h2><ul class="list home">
-    <li><span class="dot"></span>Strawberry Kitty</li><li><span class="dot"></span>Keroppi</li><li><span class="dot"></span>Tuxedosam</li></ul>
-    <p class="note in" style="margin:0">Sample names — real presence arrives with friends and sockets.</p></section>
+  <section class="box lav" id="friends-panel" aria-label="Friends panel"><h2 class="fp-head"><span>Friends</span><button type="button" id="friends-close" class="fp-close" aria-label="Close friends panel">×</button></h2><div id="friends-body" class="in"><p class="note" style="margin:0">Log in to see your friends, requests, and online presence.</p></div></section>
   <img src="assets/web/backgrounds/balloons.gif" alt="Pink pixel balloons" style="margin:0 auto;width:150px">
  </aside>
 
@@ -180,6 +207,8 @@ footer{padding:14px;text-align:center;font-size:12px;border-top:2px dashed var(-
 <footer>Here We Meet · community beta · make a page, meet friends & play together</footer>
 <div class="lace" style="transform:scaleY(-1)"></div>
 </div>
+<div id="friends-backdrop" class="friends-backdrop" hidden></div>
+<button type="button" id="friends-toggle" class="friends-fab" hidden aria-expanded="false" aria-controls="friends-panel">Friends</button>
 
 <script>
 const S={home:["Home"],"my-space":["My Space",2,"Your personal homepage: avatar, bio, music, widgets and friends."],community:["Community",2,"Posts, comments, likes, following and discovering new people."],gallery:["Gallery",2,"Photo albums and shared artwork."],diary:["Diary",2,"Daily entries, public or private."],friends:["Friends",2,"Requests, friend list and online status."],messages:["Messages",2,"Private chats with unread badges."],guestbook:["Guestbook",2,"Leave notes on someone’s page."],"game-plaza":["Game Plaza",4,"Six playable games, shared rooms, achievements and player scores."],"gaming-profile":["Gaming Profile"],"achievements":["Achievements"],customize:["Customize",2,"Backgrounds, stickers, GIFs, colors and widget layout."]};

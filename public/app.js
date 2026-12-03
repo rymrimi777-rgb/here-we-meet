@@ -1,7 +1,9 @@
 // HWM browser client: social pages, real-time rooms and six playable game modes.
 const $=s=>document.querySelector(s),V=()=>$("#view"),A="assets/web/";
 const esc=s=>String(s).replace(/[&<>'"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const avSrc=a=>a&&a.startsWith("/")?a:A+(a||"stickers/melody.png");
 let me=null,ws=null,room=null,onMsg={},wsState="offline",wsRetry=1500,wsTimer=null;
+let fpData={friends:[],requests:[],blocked:[]},fpTab="friends",fpQuery="";
 function setWsStatus(st){wsState=st;const label=st==="online"?"Connected":st==="connecting"?"Connecting...":"Offline — reconnecting...";const el=$("#ws-status");if(el){if(!me){el.hidden=true}else{el.hidden=false;el.dataset.state=st;el.textContent=label}}const rc=$("#room-conn");if(rc){rc.textContent=label;rc.dataset.state=st}const dc=$("#dm-conn");if(dc){dc.textContent=label;dc.dataset.state=st}}
 async function api(u,m="GET",b){try{const r=await fetch("/api/"+u,{method:m,headers:{"Content-Type":"application/json"},body:b?JSON.stringify(b):undefined});const j=await r.json();if(!r.ok)throw new Error(j.error||"Something went wrong");return j}catch(e){note(e.message,1);throw e}}
 function note(t,bad){let n=$("#toast");if(!n){n=document.createElement("div");n.id="toast";n.setAttribute("role","status");n.style.cssText="position:fixed;right:12px;bottom:12px;z-index:9;padding:8px 14px;border:2px solid #c23f78;background:#fff;color:#4b2a40;max-width:280px";document.body.append(n)}
@@ -9,7 +11,7 @@ function note(t,bad){let n=$("#toast");if(!n){n=document.createElement("div");n.
 function connect(){if(!me){setWsStatus("offline");return}if(ws&&(ws.readyState===0||ws.readyState===1))return;clearTimeout(wsTimer);setWsStatus("connecting");
  const sock=new WebSocket((location.protocol==="https:"?"wss://":"ws://")+location.host+"/ws");ws=sock;
  sock.onopen=()=>{if(ws!==sock)return;wsRetry=1500;setWsStatus("online");if(room&&room.id)send({t:"join",id:room.id})};
- sock.onmessage=e=>{const m=JSON.parse(e.data);if(m.t==="note")note(m.text);if(m.t==="invite"){note(m.from+" invites you to "+m.name+" (code "+m.room+")");}if(m.t==="err"){note(m.text,1);if(m.code==="NO_ROOM"&&room&&room.id){if(m.text==="Room not found"){room=null;gs=null;if(location.hash==="#game-plaza")plaza()}else send({t:"join",id:room.id})}}if(m.t==="dm"&&!m.mine&&!onMsg.dm)note("New message from "+m.from);(onMsg[m.t]||(()=>{}))(m)};
+ sock.onmessage=e=>{const m=JSON.parse(e.data);if(m.t==="note")note(m.text);if(m.t==="invite"){note(m.from+" invites you to "+m.name+" (code "+m.room+")");}if(m.t==="err"){note(m.text,1);if(m.code==="NO_ROOM"&&room&&room.id){if(m.text==="Room not found"){room=null;gs=null;renderFriendsPanel();if(location.hash==="#game-plaza")plaza()}else send({t:"join",id:room.id})}}if(m.t==="dm"&&!m.mine&&!onMsg.dm)note("New message from "+m.from);if(m.t==="presence"){const f=fpData.friends.find(x=>x.id===m.uid);if(f){f.online=!!m.online;renderFriendsPanel()}}if(m.t==="friends-refresh")refreshFriendsPanel();(onMsg[m.t]||(()=>{}))(m)};
  sock.onerror=()=>{if(ws===sock)setWsStatus("offline")};
  sock.onclose=()=>{if(ws===sock)ws=null;if(me){setWsStatus("offline");clearTimeout(wsTimer);wsTimer=setTimeout(connect,wsRetry);wsRetry=Math.min(5000,Math.round(wsRetry*1.5))}}}
 function send(o){if(!ws||ws.readyState!==1){note("Not connected — reconnecting...",1);return false}try{ws.send(JSON.stringify(o));return true}catch{note("Failed to send message",1);return false}}
@@ -19,10 +21,39 @@ function applyViewerTheme(){
   if(me)HWMTheme.cacheTheme(cfg);
   const mc=$("#my-corner-body");
   if(mc){
-    mc.innerHTML=me?`<img class="avatar" src="${esc(me.avatar.startsWith("/")?me.avatar:A+me.avatar)}" alt="" style="background:var(--surface)"><p style="margin:0"><b>${esc(me.name)}</b></p><p class="note" style="margin:4px 0 0"><a href="#customize">Theme &amp; Settings</a></p>`:`<img class="avatar" src="${A}stickers/melody.png" alt="" style="background:var(--surface)"><p style="margin:0"><b>Welcome, visitor!</b></p><p class="note" style="margin:0"><a href="#my-space">Log in or create a page</a></p>`;
+    mc.innerHTML=me?`<img class="avatar" src="${esc(avSrc(me.avatar))}" alt="" style="background:var(--surface)"><p style="margin:0"><b>${esc(me.name)}</b></p><p class="note" style="margin:4px 0 0"><a href="#customize">Theme &amp; Settings</a></p>`:`<img class="avatar" src="${A}stickers/melody.png" alt="" style="background:var(--surface)"><p style="margin:0"><b>Welcome, visitor!</b></p><p class="note" style="margin:0"><a href="#my-space">Log in or create a page</a></p>`;
   }
 }
-async function who(){me=(await (await fetch("/api/me")).json()).me;applyViewerTheme();if(me)connect();else setWsStatus("offline");const c=$(".cal");return me}
+function setDrawer(open){const p=$("#friends-panel"),b=$("#friends-backdrop"),t=$("#friends-toggle");if(!p||!b||!t)return;p.classList.toggle("open",!!open);b.hidden=!open;t.setAttribute("aria-expanded",String(!!open));if(open)$("#fp-search")?.focus()}
+function renderFriendsPanel(){
+  const body=$("#friends-body"),fab=$("#friends-toggle");
+  if(!body)return;
+  if(!me){if(fab)fab.hidden=true;body.innerHTML=`<p class="note" style="margin:0">Log in to see your friends, requests, and online presence.</p>`;return}
+  const onCount=fpData.friends.filter(f=>f.online).length;
+  if(fab){fab.hidden=false;fab.textContent=`Friends (${onCount}/${fpData.friends.length})`+(fpData.requests.length?` · ${fpData.requests.length} req`:"")}
+  const list=(fpData[fpTab]||[]).filter(u=>!fpQuery||u.name.toLowerCase().includes(fpQuery.toLowerCase()));
+  body.innerHTML=`
+    <div class="fp-tabs" role="tablist">
+      <button type="button" class="fp-tab" role="tab" data-fpt="friends" aria-selected="${fpTab==="friends"}">Friends (${fpData.friends.length})</button>
+      <button type="button" class="fp-tab" role="tab" data-fpt="requests" aria-selected="${fpTab==="requests"}">Req (${fpData.requests.length})</button>
+      <button type="button" class="fp-tab" role="tab" data-fpt="blocked" aria-selected="${fpTab==="blocked"}">Block (${fpData.blocked.length})</button>
+    </div>
+    <input id="fp-search" class="fp-search" type="search" value="${esc(fpQuery)}" placeholder="Search ${fpTab}..." aria-label="Search ${fpTab}">
+    <ul class="fp-list">${list.map(u=>`<li class="fp-item"><div class="fp-user">${fpTab==="friends"?`<span class="fp-dot ${u.online?"on":""}" title="${u.online?"Online":"Offline"}"></span>`:""}<img src="${esc(avSrc(u.avatar))}" alt=""><a href="#user/${esc(u.name)}">${esc(u.name)}</a></div><div class="fp-actions">${fpTab==="friends"?`<a href="#messages/${esc(u.name)}">Message</a><a href="#user/${esc(u.name)}">Profile</a><button type="button" data-fpi="${esc(u.name)}" ${room&&room.id?"":"disabled title='Join a room to invite'"}>Invite</button>`:fpTab==="requests"?`<button type="button" data-fpa="${esc(u.name)}">Accept</button><button type="button" data-fpd="${esc(u.name)}">Decline</button>`:`<button type="button" data-fpu="${esc(u.name)}">Unblock</button>`}</div></li>`).join("")||`<li class="note">No ${fpTab} found.</li>`}</ul>`;
+  body.querySelectorAll("[data-fpt]").forEach(b=>b.onclick=()=>{fpTab=b.dataset.fpt;renderFriendsPanel()});
+  const sr=$("#fp-search");if(sr)sr.oninput=e=>{fpQuery=e.target.value;const pos=e.target.selectionStart;renderFriendsPanel();const s2=$("#fp-search");if(s2){s2.focus();s2.setSelectionRange(pos,pos)}};
+  body.querySelectorAll("[data-fpi]").forEach(b=>b.onclick=()=>{if(room&&room.id&&send({t:"invite",to:b.dataset.fpi}))note("Invite sent to "+b.dataset.fpi)});
+  body.querySelectorAll("[data-fpa]").forEach(b=>b.onclick=async()=>{await api("friends/"+encodeURIComponent(b.dataset.fpa),"POST");refreshFriendsPanel()});
+  body.querySelectorAll("[data-fpd]").forEach(b=>b.onclick=async()=>{await api("friends/"+encodeURIComponent(b.dataset.fpd),"DELETE");refreshFriendsPanel()});
+  body.querySelectorAll("[data-fpu]").forEach(b=>b.onclick=async()=>{await api("unblock/"+encodeURIComponent(b.dataset.fpu),"POST");refreshFriendsPanel()});
+  body.querySelectorAll("a").forEach(a=>a.onclick=()=>setDrawer(false));
+}
+async function refreshFriendsPanel(){if(!me){renderFriendsPanel();return}try{const d=await fetch("/api/friends");if(d.ok){fpData=await d.json();renderFriendsPanel()}}catch{}}
+$("#friends-toggle")?.addEventListener("click",()=>setDrawer(true));
+$("#friends-close")?.addEventListener("click",()=>setDrawer(false));
+$("#friends-backdrop")?.addEventListener("click",()=>setDrawer(false));
+addEventListener("keydown",e=>{if(e.key==="Escape")setDrawer(false)});
+async function who(){me=(await (await fetch("/api/me")).json()).me;applyViewerTheme();if(me){connect();refreshFriendsPanel()}else{setWsStatus("offline");renderFriendsPanel()}const c=$(".cal");return me}
 function gate(){V().innerHTML=`<h2 class="t box">Come on in</h2><div class="in"><p>Log in or make a new page. Names are 3-16 letters, numbers, _ or -.</p><div class="row"><input id="gn" placeholder="Your name" autocomplete="username" maxlength="16"><input id="gp" type="password" placeholder="Password (6+)" autocomplete="current-password"></div><div class="row"><button id="gl">Log in</button><button class="alt" id="gr">Create my page</button></div><p class="err" id="ge"></p></div>`;
  for(const [id,u] of [["gl","login"],["gr","register"]])$("#"+id).onclick=async()=>{try{await api(u,"POST",{name:$("#gn").value,pass:$("#gp").value});await who();reroute()}catch(e){$("#ge").textContent=e.message}}}
 const hd=t=>`<h2 class="t box-hd">${t}</h2>`;
@@ -31,29 +62,31 @@ async function show(k,arg){await who();onMsg={};if(!me){return gate()}
  const m={"my-space":()=>profile(me.name),user:()=>profile(arg),community,friends,messages:()=>messages(arg),guestbook:()=>profile(me.name),customize,"game-plaza":plaza,gallery,diary,"gaming-profile":()=>gamingProfile(arg||me.name),achievements}[k];(m||(()=>V().innerHTML="<div class='in'>Coming soon.</div>"))()}
 function ownerThemeStyle(u){const built=HWMTheme.build(u.theme_color||u.color||"#2d76a8",u.theme_mode||"day");return Object.entries(built.vars).map(([k,v])=>`${k}:${v}`).join(";")}
 async function profile(name){const u=await api("user/"+encodeURIComponent(name)),mine=u.id===me.id,tStyle=ownerThemeStyle(u);
- V().innerHTML=`<div style="${tStyle}">${hd(esc(u.name)+"'s page")}<div class="in profile-themed" style="${u.bg?`background:url(${A+esc(u.bg)}) center/cover`:""}"><div class="row card"><img class="av" src="${esc(u.avatar.startsWith("/")?u.avatar:A+u.avatar)}" alt=""><div><b>${esc(u.name)}</b> <span class="chip">${u.online?"online":"offline"}</span><p style="margin:0">${esc(u.bio)||"No bio yet."}</p></div></div>
+ V().innerHTML=`<div style="${tStyle}">${hd(esc(u.name)+"'s page")}<div class="in profile-themed" style="${u.bg?`background:url(${A+esc(u.bg)}) center/cover`:""}"><div class="row card"><img class="av" src="${esc(avSrc(u.avatar))}" alt=""><div><b>${esc(u.name)}</b> <span class="chip">${u.online?"online":"offline"}</span><p style="margin:0">${esc(u.bio)||"No bio yet."}</p></div></div>
  <div class="card"><b>Best scores</b> ${u.best.map(b=>esc(b.game)+": "+b.s).join(" | ")||"none yet"}</div>
  <div class="row">${mine?`<a class="btn" href="#customize" style="padding:4px 12px;text-decoration:none">Settings &amp; Customize</a>`:`<button id="fr">${{none:"Add friend",sent:"Request sent",received:"Accept request",friends:"Friends"}[u.friend]}</button><a href="#messages/${esc(u.name)}">Message</a><button class="sm alt" id="bl">Block</button><button class="sm alt" id="rp">Report</button>`}<a href="#gaming-profile/${esc(u.name)}">Gaming profile &amp; badges</a></div>
- <div class="card"><b>Guestbook</b><div class="row"><input id="gt" maxlength="200" placeholder="Leave a note" style="flex:1"><button id="gs">Sign</button></div>${u.guestbook.map(g=>`<div class="row"><img class="av" style="width:32px;height:32px" src="${esc(g.avatar.startsWith("/")?g.avatar:A+g.avatar)}" alt=""><span><b>${esc(g.name)}</b> ${esc(g.text)} <small>${ago(g.ts)}</small></span></div>`).join("")||"<p>Nobody has signed yet.</p>"}</div></div></div>`;
- if(!mine){$("#fr").onclick=async()=>{await api("friends/"+u.name,"POST");profile(name)};$("#bl").onclick=async()=>{if(confirm("Block "+u.name+"?")){await api("block/"+u.name,"POST");location.hash="#community"}};$("#rp").onclick=async()=>{const r=prompt("What is wrong?");if(r){await api("report","POST",{target:"user:"+u.name,reason:r});note("Thanks, we got your report")}}}
- $("#gs").onclick=async()=>{await api("guestbook/"+u.name,"POST",{text:$("#gt").value});profile(name)}}
+ <div class="card"><b>Guestbook</b><div class="row"><input id="gt" maxlength="200" placeholder="Leave a note" style="flex:1"><button id="gs">Sign</button></div>${u.guestbook.map(g=>`<div class="row"><img class="av" style="width:32px;height:32px" src="${esc(avSrc(g.avatar))}" alt=""><span><b>${esc(g.name)}</b> ${esc(g.text)} <small>${ago(g.ts)}</small></span></div>`).join("")||"<p>Nobody has signed yet.</p>"}</div></div></div>`;
+ if(!mine){$("#fr").onclick=async()=>{await api("friends/"+encodeURIComponent(u.name),"POST");refreshFriendsPanel();profile(name)};$("#bl").onclick=async()=>{if(confirm("Block "+u.name+"?")){await api("block/"+encodeURIComponent(u.name),"POST");refreshFriendsPanel();location.hash="#community"}};$("#rp").onclick=async()=>{const r=prompt("What is wrong?");if(r){await api("report","POST",{target:"user:"+u.name,reason:r});note("Thanks, we got your report")}}}
+ $("#gs").onclick=async()=>{await api("guestbook/"+encodeURIComponent(u.name),"POST",{text:$("#gt").value});profile(name)}}
 async function community(){const [ps,us]=await Promise.all([api("posts"),api("users")]);
  V().innerHTML=hd("Community")+`<div class="in"><div class="row"><input id="pt" maxlength="500" placeholder="What's up?" style="flex:1"><button id="pp">Post</button></div>
- ${ps.map(p=>`<div class="card"><div class="row"><img class="av" src="${A+esc(p.avatar)}" alt=""><a href="#user/${esc(p.name)}"><b>${esc(p.name)}</b></a><small>${ago(p.ts)}</small></div><p>${esc(p.text)}</p><div class="row"><button class="sm ${p.mine?"":"alt"}" data-l="${p.id}">Like (${p.likes})</button></div>${p.comments.map(c=>`<div><b>${esc(c.name)}</b> ${esc(c.text)}</div>`).join("")}<div class="row"><input data-ci="${p.id}" maxlength="300" placeholder="Comment" style="flex:1"><button class="sm" data-c="${p.id}">Send</button></div></div>`).join("")||"<p>No posts yet. Write the first one.</p>"}
- <div class="card"><b>Discover</b><div class="row">${us.map(u=>`<a href="#user/${esc(u.name)}"><img class="av" src="${A+esc(u.avatar)}" alt="">${esc(u.name)}${u.online?" (online)":""}</a>`).join("")||"Nobody else is here yet."}</div></div></div>`;
+ ${ps.map(p=>`<div class="card"><div class="row"><img class="av" src="${esc(avSrc(p.avatar))}" alt=""><a href="#user/${esc(p.name)}"><b>${esc(p.name)}</b></a><small>${ago(p.ts)}</small></div><p>${esc(p.text)}</p><div class="row"><button class="sm ${p.mine?"":"alt"}" data-l="${p.id}">Like (${p.likes})</button></div>${p.comments.map(c=>`<div class="row" style="margin:3px 0"><img class="av" style="width:24px;height:24px" src="${esc(avSrc(c.avatar))}" alt=""><span><b>${esc(c.name)}</b> ${esc(c.text)}</span></div>`).join("")}<div class="row"><input data-ci="${p.id}" maxlength="300" placeholder="Comment" style="flex:1"><button class="sm" data-c="${p.id}">Send</button></div></div>`).join("")||"<p>No posts yet. Write the first one.</p>"}
+ <div class="card"><b>Discover</b><div class="row">${us.map(u=>`<a href="#user/${esc(u.name)}"><img class="av" src="${esc(avSrc(u.avatar))}" alt="">${esc(u.name)}${u.online?" (online)":""}</a>`).join("")||"Nobody else is here yet."}</div></div></div>`;
  $("#pp").onclick=async()=>{await api("posts","POST",{text:$("#pt").value});community()};
  V().querySelectorAll("[data-l]").forEach(b=>b.onclick=async()=>{await api("posts/"+b.dataset.l+"/like","POST");community()});
  V().querySelectorAll("[data-c]").forEach(b=>b.onclick=async()=>{await api("posts/"+b.dataset.c+"/comment","POST",{text:V().querySelector(`[data-ci="${b.dataset.c}"]`).value});community()})}
-async function friends(){const f=await api("friends");
- V().innerHTML=hd("Friends")+`<div class="in"><b>Requests</b>${f.requests.map(r=>`<div class="row"><img class="av" src="${A+esc(r.avatar)}" alt=""><b>${esc(r.name)}</b><button class="sm" data-a="${esc(r.name)}">Accept</button></div>`).join("")||"<p>No requests.</p>"}<b>My friends</b>${f.friends.map(r=>`<div class="row"><img class="av" src="${A+esc(r.avatar)}" alt=""><a href="#user/${esc(r.name)}">${esc(r.name)}</a><span class="chip">${r.online?"online":"offline"}</span><a href="#messages/${esc(r.name)}">Message</a></div>`).join("")||"<p>No friends yet. Visit someone's page from Community.</p>"}</div>`;
- V().querySelectorAll("[data-a]").forEach(b=>b.onclick=async()=>{await api("friends/"+b.dataset.a,"POST");friends()})}
+async function friends(){const f=await api("friends");fpData=f;renderFriendsPanel();
+ V().innerHTML=hd("Friends")+`<div class="in"><b>Requests</b>${f.requests.map(r=>`<div class="row"><img class="av" src="${esc(avSrc(r.avatar))}" alt=""><b>${esc(r.name)}</b><button class="sm" data-a="${esc(r.name)}">Accept</button><button class="sm alt" data-d="${esc(r.name)}">Decline</button></div>`).join("")||"<p>No requests.</p>"}<b>My friends</b>${f.friends.map(r=>`<div class="row"><img class="av" src="${esc(avSrc(r.avatar))}" alt=""><a href="#user/${esc(r.name)}">${esc(r.name)}</a><span class="chip">${r.online?"online":"offline"}</span><a href="#messages/${esc(r.name)}">Message</a></div>`).join("")||"<p>No friends yet. Visit someone's page from Community.</p>"}<b>Blocked</b>${f.blocked.map(r=>`<div class="row"><img class="av" src="${esc(avSrc(r.avatar))}" alt=""><span>${esc(r.name)}</span><button class="sm alt" data-u="${esc(r.name)}">Unblock</button></div>`).join("")||"<p>No blocked users.</p>"}</div>`;
+ V().querySelectorAll("[data-a]").forEach(b=>b.onclick=async()=>{await api("friends/"+encodeURIComponent(b.dataset.a),"POST");friends()});
+ V().querySelectorAll("[data-d]").forEach(b=>b.onclick=async()=>{await api("friends/"+encodeURIComponent(b.dataset.d),"DELETE");friends()});
+ V().querySelectorAll("[data-u]").forEach(b=>b.onclick=async()=>{await api("unblock/"+encodeURIComponent(b.dataset.u),"POST");friends()})}
 async function messages(to){const inbox=await api("inbox"),fr=(await api("friends")).friends;
  V().innerHTML=hd("Messages")+`<div class="in"><div class="row">${fr.map(f=>`<a href="#messages/${esc(f.name)}">${esc(f.name)}${inbox.find(i=>i.name===f.name)?" ("+inbox.find(i=>i.name===f.name).unread+" new)":""}</a>`).join(" | ")||"Add friends to chat."}</div><div id="ml"></div></div>`;
- if(!to)return;const hist=await api("messages/"+encodeURIComponent(to)),line=m=>`<div class="row" style="justify-content:${m.mine?"flex-end":"flex-start"}"><span class="card" style="margin:0">${esc(m.text)}</span></div>`;
+ if(!to)return;const hist=await api("messages/"+encodeURIComponent(to)),line=m=>`<div class="row" style="justify-content:${m.mine?"flex-end":"flex-start"}"><img class="av" style="width:28px;height:28px" src="${esc(avSrc(m.avatar||(m.mine?me.avatar:fr.find(x=>x.name===to)?.avatar)))}" alt=""><span class="card" style="margin:0">${esc(m.text)}</span></div>`;
  $("#ml").innerHTML=`<h3>${esc(to)} <small class="chip" id="dm-conn"></small></h3><div id="mb" style="max-height:300px;overflow:auto">${hist.map(line).join("")}</div><div class="row"><input id="mt" maxlength="500" style="flex:1"><button id="ms">Send</button></div>`;
  setWsStatus(wsState);
  const go=()=>{const t=$("#mt").value.trim();if(!t)return note("Write a message first",1);if(t.length>500)return note("Message is too long (max 500 characters)",1);if(send({t:"dm",to,text:t}))$("#mt").value=""};$("#ms").onclick=go;$("#mt").onkeydown=e=>e.key==="Enter"&&go();
- onMsg.dm=m=>{if(m.from===to||m.mine){$("#mb").insertAdjacentHTML("beforeend",line({mine:m.mine,text:m.text}));$("#mb").scrollTop=1e9}else note("New message from "+m.from)}}
+ onMsg.dm=m=>{if(m.from===to||m.mine){$("#mb").insertAdjacentHTML("beforeend",line({mine:m.mine,avatar:m.avatar,text:m.text}));$("#mb").scrollTop=1e9}else note("New message from "+m.from)}}
 const MAN=fetch(A+"manifest.json").then(r=>r.json());
 async function customize(){const man=await MAN,u=me;
  let tc=HWMTheme.normHex(u.theme_color||u.color||"#2d76a8"),tm=u.theme_mode==="night"?"night":"day",tp=u.theme_preset||"calm-blue";
@@ -61,7 +94,9 @@ async function customize(){const man=await MAN,u=me;
  <div class="card"><b>Theme mode</b><div class="row"><button type="button" id="tm-day" class="${tm==="day"?"":"alt"}">Day (Pastel)</button><button type="button" id="tm-night" class="${tm==="night"?"":"alt"}">Night (Deep Navy)</button></div>
  <b>Preset palettes</b><div class="swatches" id="pal">${HWMTheme.PRESETS.map(p=>`<button type="button" class="swatch ${tp===p.id?"sel":""}" data-preset="${esc(p.id)}" data-color="${esc(p.color)}"><i style="background:${esc(p.color)}"></i>${esc(p.name)}</button>`).join("")}</div>
  <div class="row"><label>Custom accent <input id="cc" type="color" value="${esc(tc)}"></label><span class="chip" id="wcag-info"></span></div></div>
- <b>Avatar</b><div class="thumbs" id="av">${man.stickers.map(s=>`<img src="${A+esc(s)}" data-v="${esc(s)}" class="${u.avatar===s?"sel":""}" alt="${esc(s)}">`).join("")}</div><b>Background</b><div class="thumbs" id="bgs"><img src="${A}stickers/melody.png" data-v="" alt="none" style="object-fit:contain"> ${man.backgrounds.filter(b=>!b.endsWith(".gif")).map(s=>`<img src="${A+esc(s)}" data-v="${esc(s)}" class="${u.bg===s?"sel":""}" alt="">`).join("")}</div>
+ <b>Upload profile photo</b> (PNG, JPG, WEBP · max 2 MB · cropped 256×256)<div class="card"><div class="row"><img id="cur-av" class="av" src="${esc(avSrc(u.avatar))}" alt="Current avatar"><input type="file" id="avatar-file" accept="image/png,image/jpeg,image/webp"></div>
+ <div id="avatar-crop-wrap" hidden><canvas id="avatar-preview" width="256" height="256" aria-label="Square avatar preview"></canvas><div style="flex:1;min-width:160px"><label>Zoom <input type="range" id="av-zoom" min="1" max="3" step="0.05" value="1"></label><label>Pan X <input type="range" id="av-px" min="-1" max="1" step="0.02" value="0"></label><label>Pan Y <input type="range" id="av-py" min="-1" max="1" step="0.02" value="0"></label><div class="row"><button type="button" id="avatar-upload">Upload photo</button></div></div></div></div>
+ <b>Or pick a sticker avatar</b><div class="thumbs" id="av">${man.stickers.map(s=>`<img src="${A+esc(s)}" data-v="${esc(s)}" class="${u.avatar===s?"sel":""}" alt="${esc(s)}">`).join("")}</div><b>Background</b><div class="thumbs" id="bgs"><img src="${A}stickers/melody.png" data-v="" alt="none" style="object-fit:contain"> ${man.backgrounds.filter(b=>!b.endsWith(".gif")).map(s=>`<img src="${A+esc(s)}" data-v="${esc(s)}" class="${u.bg===s?"sel":""}" alt="">`).join("")}</div>
  <div class="row"><textarea id="cb" rows="3" maxlength="300" style="width:100%" placeholder="About me">${esc(u.bio)}</textarea></div><button id="cs">Save my page &amp; theme</button></div>`;
  const preview=()=>{
    const built=HWMTheme.apply({preset:tp,color:tc,mode:tm});
@@ -75,7 +110,40 @@ async function customize(){const man=await MAN,u=me;
  $("#tm-day").onclick=()=>{tm="day";preview()};$("#tm-night").onclick=()=>{tm="night";preview()};
  $("#pal").onclick=e=>{const b=e.target.closest("[data-preset]");if(!b)return;tp=b.dataset.preset;tc=b.dataset.color;preview()};
  $("#cc").oninput=e=>{tp="custom";tc=e.target.value;preview()};
- let av=u.avatar,bg=u.bg;for(const [id,set] of [["av",v=>av=v],["bgs",v=>bg=v]])$("#"+id).onclick=e=>{const v=e.target.dataset?.v;if(v===undefined)return;set(v);[...$("#"+id).children].forEach(c=>c.classList.toggle("sel",c===e.target))};
+ let av=u.avatar,bg=u.bg;for(const [id,set] of [["av",v=>av=v],["bgs",v=>bg=v]])$("#"+id).onclick=e=>{const v=e.target.dataset?.v;if(v===undefined)return;set(v);[...$("#"+id).children].forEach(c=>c.classList.toggle("sel",c===e.target));if(id==="av")$("#cur-av").src=avSrc(av)};
+ let cropImg=null;
+ const drawCrop=()=>{
+   if(!cropImg)return;const cv=$("#avatar-preview"),ctx=cv.getContext("2d"),z=+$("#av-zoom").value||1,px=+$("#av-px").value||0,py=+$("#av-py").value||0;
+   const side=Math.min(cropImg.width,cropImg.height)/z;
+   const maxX=(cropImg.width-side)/2,maxY=(cropImg.height-side)/2;
+   const sx=Math.max(0,Math.min(cropImg.width-side,maxX+px*maxX));
+   const sy=Math.max(0,Math.min(cropImg.height-side,maxY+py*maxY));
+   ctx.clearRect(0,0,256,256);ctx.drawImage(cropImg,sx,sy,side,side,0,0,256,256);
+ };
+ $("#avatar-file").onchange=async e=>{
+   const f=e.target.files?.[0];if(!f)return;
+   if(f.size>2*1024*1024)return note("Image must be 2 MB or smaller",1);
+   const head=new Uint8Array(await f.slice(0,12).arrayBuffer());
+   const isPng=head[0]===0x89&&head[1]===0x50&&head[2]===0x4e&&head[3]===0x47;
+   const isJpg=head[0]===0xff&&head[1]===0xd8&&head[2]===0xff;
+   const isWebp=head[0]===0x52&&head[1]===0x49&&head[2]===0x46&&head[3]===0x46&&head[8]===0x57&&head[9]===0x45&&head[10]===0x42&&head[11]===0x50;
+   if(!isPng&&!isJpg&&!isWebp)return note("Invalid file signature (PNG, JPG, or WEBP only)",1);
+   const url=URL.createObjectURL(f),im=new Image();
+   im.onload=()=>{URL.revokeObjectURL(url);cropImg=im;$("#avatar-crop-wrap").hidden=false;drawCrop()};
+   im.onerror=()=>{URL.revokeObjectURL(url);note("Could not read image",1)};
+   im.src=url;
+ };
+ ["#av-zoom","#av-px","#av-py"].forEach(id=>$(id).oninput=drawCrop);
+ $("#avatar-upload").onclick=async()=>{
+   if(!cropImg)return note("Choose an image first",1);
+   const cv=$("#avatar-preview");
+   const blob=await new Promise(res=>cv.toBlob(res,"image/webp",0.9))||await new Promise(res=>cv.toBlob(res,"image/png"));
+   if(!blob||blob.size>2*1024*1024)return note("Cropped image exceeds 2 MB",1);
+   const r=await fetch("/api/me/avatar",{method:"POST",headers:{"Content-Type":blob.type||"image/png"},body:blob});
+   const j=await r.json();if(!r.ok)return note(j.error||"Upload failed",1);
+   av=j.avatar;$("#cur-av").src=avSrc(av);V().querySelectorAll("#av img").forEach(i=>i.classList.remove("sel"));
+   $("#avatar-crop-wrap").hidden=true;await who();note("Profile photo uploaded!");
+ };
  $("#cs").onclick=async()=>{await api("me","PUT",{avatar:av,bg,color:tc,theme_color:tc,theme_mode:tm,theme_preset:tp,bio:$("#cb").value});await who();note("Saved!");location.hash="#my-space"}}
 async function gallery(){const man=await MAN;V().innerHTML=hd("Gallery")+`<div class="in"><p>Artwork shared from coloring rooms will land here. For now: the original template shelf.</p><div class="thumbs">${man.coloring.map(c=>`<img src="${A+c}" alt="">`).join("")}</div></div>`}
 function diary(){V().innerHTML=hd("Diary")+`<div class="in">The diary is not built yet. Posts in Community work in the meantime.</div>`}
@@ -86,16 +154,16 @@ async function plaza(){const man=await MAN;if(room)return inRoom();
  <b>Public rooms</b>${rs.map(r=>`<div class="card row"><b>${esc(r.name)}</b> <span class="chip">${esc(r.game)}</span> ${r.players.length} playing <button class="sm" data-j="${esc(r.id)}">Join</button></div>`).join("")||"<p>No public rooms. Make one!</p>"}<p class="note">Memory, Find the Difference, Crossword and Quiz rooms are not built yet.</p></div>`;
  $("#rc").onclick=()=>send({t:"create",name:$("#rn").value,game:$("#rg").value,pub:$("#rp").checked});
  $("#jb").onclick=()=>send({t:"join",id:$("#jc").value});V().querySelectorAll("[data-j]").forEach(b=>b.onclick=()=>send({t:"join",id:b.dataset.j}));
- onMsg.joined=m=>{room=m.room;chat=m.chat;if(m.state)gs=m.state;inRoom()};onMsg.invite=m=>note(m.from+" invites you: code "+m.room)}
+ onMsg.joined=m=>{room=m.room;chat=m.chat;if(m.state)gs=m.state;renderFriendsPanel();inRoom()};onMsg.invite=m=>note(m.from+" invites you: code "+m.room)}
 let chat=[],gs=null;
 function inRoom(){const man={};V().innerHTML=hd(esc(room.name)+" - code "+room.id)+`<div class="in"><div class="row" id="pl"></div><div class="row"><button id="rd" class="alt">Ready</button><button id="st">Start</button><button id="lv" class="sm">Leave</button><input id="inv" placeholder="Friend's name" style="width:120px"><button id="ib" class="sm">Invite</button></div><div id="gm"></div>
  <div class="card"><div class="row" style="margin:0 0 4px;justify-content:space-between"><b>Room chat</b><small class="chip" id="room-conn"></small></div><div id="cl" style="max-height:110px;overflow:auto"></div><div class="row"><input id="ct" maxlength="200" style="flex:1" placeholder="Room chat"><button id="cs" class="sm">Send</button></div></div></div>`;
- setWsStatus(wsState);
- const pl=()=>{$("#pl").innerHTML=room.players.map(p=>`<span class="card row" style="margin:0"><img class="av" style="width:32px;height:32px" src="${A+esc(p.avatar)}" alt="">${esc(p.name)}${p.id===room.host?" (host)":""}${p.ready?" - ready":""}${p.online===false?" (offline)":""}</span>`).join("")};pl();
- const cl=m=>{$("#cl").insertAdjacentHTML("beforeend",`<div><b>${esc(m.name)}</b> ${esc(m.text)}</div>`);$("#cl").scrollTop=1e9};
+ setWsStatus(wsState);renderFriendsPanel();
+ const pl=()=>{$("#pl").innerHTML=room.players.map(p=>`<span class="card row" style="margin:0"><img class="av" style="width:32px;height:32px" src="${esc(avSrc(p.avatar))}" alt="">${esc(p.name)}${p.id===room.host?" (host)":""}${p.ready?" - ready":""}${p.online===false?" (offline)":""}</span>`).join("")};pl();
+ const cl=m=>{$("#cl").insertAdjacentHTML("beforeend",`<div class="row" style="margin:3px 0"><img class="av" style="width:24px;height:24px" src="${esc(avSrc(m.avatar))}" alt=""><span><b>${esc(m.name)}</b> ${esc(m.text)}</span></div>`);$("#cl").scrollTop=1e9};
  const renderChat=()=>{$("#cl").innerHTML="";chat.forEach(cl)};renderChat();
- onMsg={room:m=>{room=m.room;pl()},chat:m=>{chat.push(m);chat=chat.slice(-50);cl(m)},start:m=>{gs=m.state;begin()}, "game-update":m=>{gs=m.state;begin()},joined:m=>{const prevStarted=!!gs;room=m.room;chat=m.chat||[];gs=m.state||null;pl();renderChat();if(gs&&(!prevStarted||!$("#gm").children.length))begin()},err:()=>{}};
- $("#rd").onclick=e=>{e.target.dataset.on=e.target.dataset.on?"":"1";send({t:"ready",v:!!e.target.dataset.on})};$("#lv").onclick=()=>{send({t:"leave"});room=null;gs=null;chat=[];plaza()};
+ onMsg={room:m=>{room=m.room;pl()},chat:m=>{chat.push(m);chat=chat.slice(-50);cl(m)},start:m=>{gs=m.state;begin()}, "game-update":m=>{gs=m.state;begin()},joined:m=>{const prevStarted=!!gs;room=m.room;chat=m.chat||[];gs=m.state||null;pl();renderChat();renderFriendsPanel();if(gs&&(!prevStarted||!$("#gm").children.length))begin()},err:()=>{}};
+ $("#rd").onclick=e=>{e.target.dataset.on=e.target.dataset.on?"":"1";send({t:"ready",v:!!e.target.dataset.on})};$("#lv").onclick=()=>{send({t:"leave"});room=null;gs=null;chat=[];renderFriendsPanel();plaza()};
  $("#ib").onclick=()=>{if(send({t:"invite",to:$("#inv").value}))note("Invite sent")};const sc=()=>{const t=$("#ct").value.trim();if(!t)return note("Write a message first",1);if(t.length>200)return note("Message is too long (max 200 characters)",1);if(send({t:"chat",text:t}))$("#ct").value=""};$("#cs").onclick=sc;$("#ct").onkeydown=e=>e.key==="Enter"&&sc();
  MAN.then(man=>{const pick=room.game==="jigsaw"?[...man.jigsaw,...man.games]:room.game==="coloring"?man.coloring:room.game==="difference"?man["spot-difference"]:[];$("#gm").innerHTML=gs?"":(["memory","crossword","quiz"].includes(room.game)?`<div class="card">Ready to play <b>${esc(room.game)}</b>. The host can start the game.</div>`:`<div class="card"><b>Pick a picture</b><div class="thumbs" id="pk">${pick.map((p,i)=>`<img src="${A+p}" data-v="${p}" class="${i?"":"sel"}" alt="">`).join("")}</div>${room.game==="jigsaw"?`<div class="row">Pieces <select id="pz"><option value="4,3">12</option><option value="6,4">24</option><option value="8,6">48</option><option value="10,10">100</option></select></div>`:""}</div>`);let img=pick[0];
   if($("#pk"))$("#pk").onclick=e=>{if(e.target.dataset.v){img=e.target.dataset.v;[...$("#pk").children].forEach(c=>c.classList.toggle("sel",c===e.target))}};
@@ -131,7 +199,7 @@ function crossword(){const s=gs,words=["CAT","RAT","CAR","ANT"],coords=[[0,0,"a"
  V().querySelectorAll("[data-submit]").forEach(b=>b.onclick=()=>send({t:"game-action",action:"word",index:+b.dataset.submit,value:V().querySelector(`[data-word="${b.dataset.submit}"]`).value}));}
 function quiz(){const s=gs,q=s.questions[s.round];if(s.finished||!q){$("#gm").innerHTML=`<div class="card"><h3>Quiz complete!</h3><p>${Object.entries(s.scores).map(x=>esc(x[0])+": "+x[1]+" points").join(" · ")||"Thanks for playing!"}</p></div>`;return}$("#gm").innerHTML=`<div class="row"><b>Quiz Room · Question ${s.round+1}/${s.questions.length}</b></div><div class="card"><h3>${esc(q.q)}</h3>${q.a.map((x,i)=>`<button data-answer="${i}" style="display:block;width:100%;margin:8px 0">${esc(x)}</button>`).join("")}</div><p>Scores: ${Object.entries(s.scores).map(x=>esc(x[0])+": "+x[1]).join(" · ")}</p>`;
  V().querySelectorAll("[data-answer]").forEach(b=>b.onclick=()=>{V().querySelectorAll("[data-answer]").forEach(x=>x.disabled=true);send({t:"game-action",action:"answer",answer:+b.dataset.answer})});}
-async function gamingProfile(name){const d=await api("gaming-profile/"+encodeURIComponent(name));V().innerHTML=hd(esc(d.user.name)+" · Gaming Profile")+`<div class="in"><div class="row"><img class="av" src="${A+esc(d.user.avatar)}"><b>${esc(d.user.name)}</b></div><h3>Best scores</h3>${d.scores.map(x=>`<div class="card">${esc(x.game)} · best ${x.best} · played ${x.played}</div>`).join("")||"<p>No games played yet.</p>"}<h3>Achievements</h3><div class="people">${d.allAchievements.map(x=>`<div class="card">${x.earned?"🏅":"🔒"} <b>${esc(x.title)}</b><p>${esc(x.desc)}</p></div>`).join("")}</div><h3>Recently played</h3>${d.recent.map(x=>`<div class="row">${esc(x.game)} · ${x.score} pts · ${ago(x.ts)}</div>`).join("")}</div>`}
+async function gamingProfile(name){const d=await api("gaming-profile/"+encodeURIComponent(name));V().innerHTML=hd(esc(d.user.name)+" · Gaming Profile")+`<div class="in"><div class="row"><img class="av" src="${esc(avSrc(d.user.avatar))}"><b>${esc(d.user.name)}</b></div><h3>Best scores</h3>${d.scores.map(x=>`<div class="card">${esc(x.game)} · best ${x.best} · played ${x.played}</div>`).join("")||"<p>No games played yet.</p>"}<h3>Achievements</h3><div class="people">${d.allAchievements.map(x=>`<div class="card">${x.earned?"🏅":"🔒"} <b>${esc(x.title)}</b><p>${esc(x.desc)}</p></div>`).join("")}</div><h3>Recently played</h3>${d.recent.map(x=>`<div class="row">${esc(x.game)} · ${x.score} pts · ${ago(x.ts)}</div>`).join("")}</div>`}
 async function achievements(){const list=await api("achievements");V().innerHTML=hd("Achievement Shelf")+`<div class="in"><p>Collect badges as you explore Here We Meet!</p><div class="people">${list.map(x=>`<div class="card">${x.earned?"🏅":"🔒"}<b>${esc(x.title)}</b><p>${esc(x.desc)}</p><span class="chip">${x.earned?"Unlocked":"Not yet"}</span></div>`).join("")}</div></div>`}
 
 who().then(()=>reroute());
