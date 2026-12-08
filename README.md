@@ -34,7 +34,7 @@ Open `http://localhost:3000`.
 
 ### Game Plaza (8 Real-Time Multiplayer Games)
 - **Chess Room (`chess`):** Server-authoritative 2-player chess (`chess.js`) supporting legal move validation, castling, en passant, promotion, check/checkmate/stalemate/repetition/insufficient material, resign, draw offer/accept/decline, colour-swap rematch, optional clocks (`Off`, `5m`, `10m`), read-only spectators, reconnect state restore, tap-to-move + drag UI, switchable **Pink** / **Classic** board skins, and **Kawaii Stickers** / **Classic** piece sets configured in `public/chess-pieces.config.js`.
-- **Kawaii Path (`path`):** 2–4 player original winding CSS/SVG dice race across **Sunny Park**, **Cozy Cafe**, **Strawberry House**, and **Dreamy Bus Stop**, featuring apple/star collectible tiles (`+pts`), `-pts`, `Extra roll`, `Skip turn`, `Rainbow` place swaps, `Disco Ball` (`+1` for everyone), `+5` first-to-finish bonus, highest-score winner, turn timer (`15s` / `25s` / `45s` with auto-roll), room chat, read-only spectators, and turn-rotating rematch.
+- **Strawberry Seasons (`strawberry-seasons`):** 2–4 player village board game built from the supplied artwork pack (`public/assets/strawberry-seasons/`): 119-tile village map across 5 rings and striped bridges (`board.json`), global Season Clock (Spring, Summer, Autumn, Winter), boosted season rings, 4 season event decks + Strawberry deck with 3D card flip, Milestones (Graduate, Traveler, Homeowner, Friend Circle), Winter scoring, room chat, read-only spectators, and rematch.
 - **More Rooms:** Jigsaw Puzzle (`jigsaw`), Coloring Room (`coloring`), Memory Match (`memory`), Find the Difference (`difference`), Quiz Room (`quiz`), and Crossword Puzzle (`crossword`).
 
 ### Scoreboard & Achievements
@@ -44,7 +44,7 @@ Open `http://localhost:3000`.
   - `puzzle-fan` — Puzzle fan (3+ finished games)
   - `social-player` — Social player
   - `chess-win` — Chess champion (Chess Room win)
-  - `path-win` — Kawaii traveler (Kawaii Path win)
+  - `strawberry-seasons-win` — Village champion (Strawberry Seasons win)
 
 ## Security & WebSocket Hardening
 

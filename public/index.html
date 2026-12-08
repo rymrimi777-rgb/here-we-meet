@@ -6,7 +6,7 @@
 <title>Here We Meet — a little place where we meet, play &amp; make memories</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Mochiy+Pop+One&family=Zen+Maru+Gothic:wght@400;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&family=Mochiy+Pop+One&family=Nunito:wght@400;700&family=Zen+Maru+Gothic:wght@400;700&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#e7f4fb;--surface:#fcfdff;--text:#193045;--accent:#2d76a8;--accent-soft:#d3ebf8;--border:#76b5da;--accent-dark:#20577d;--btn-text:#ffffff;--dot:#c3e4f4;--sky:var(--bg);--paper:var(--surface);--ink:var(--text);--pink:var(--accent);--pinkl:var(--accent-soft);--lav:#e1eef9;--mint:#d6f0e8;--yel:#fdf3d1;--line:var(--border);--link:#1f6493;--head-a:#d9eefb;--head-b:#eef7fd;--tab-text:#1f6493;--tag-text:#2d5678;--gloss:#ffffffaa;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 :root[data-theme="night"]{--bg:#0f1d2e;--surface:#15263b;--text:#eaf3fc;--accent:#5ba8df;--accent-soft:#1f3754;--border:#4879a8;--accent-dark:#33648c;--btn-text:#0c1827;--dot:#192e47;--sky:var(--bg);--paper:var(--surface);--ink:var(--text);--pink:var(--accent);--pinkl:var(--accent-soft);--lav:#1d3552;--mint:#1a3c48;--yel:#213850;--line:var(--border);--link:#87c8f7;--head-a:#162c44;--head-b:#1c3959;--tab-text:#87c8f7;--tag-text:#b8d5f0;--gloss:#ffffff33}
@@ -109,25 +109,6 @@ a{color:var(--link)}img{max-width:100%;display:block}
 .chess-promo{position:fixed;inset:0;z-index:80;background:rgba(10,20,35,.55);display:flex;align-items:center;justify-content:center;padding:12px}
 .chess-promo .card{max-width:340px;width:100%;text-align:center}
 .chess-warn{padding:4px 8px;background:#ffe0e9;color:#8c1133;border:2px solid #e0315c;font-weight:700;font-size:13px}
-.kp-wrap{display:flex;flex-direction:column;gap:10px}
-.kp-hud{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px}
-.kp-players{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:8px}
-.kp-pcard{display:flex;align-items:center;gap:8px;padding:8px 10px;border:2px solid var(--border);background:var(--surface);transition:transform .15s}
-.kp-pcard.turn{box-shadow:0 0 0 3px var(--accent);background:var(--accent-soft)}
-.kp-pcard img{width:34px;height:34px;border-radius:50%;object-fit:cover;border:3px solid var(--border);flex-shrink:0}
-.kp-pmeta{font-size:12px;line-height:1.3;min-width:0}
-.kp-controls{display:flex;flex-wrap:wrap;align-items:center;gap:10px;justify-content:space-between;padding:10px;border:2px solid var(--border);background:var(--surface)}
-.kp-roll-btn{min-height:44px;padding:10px 18px;font-size:15px;font-weight:700}
-.kp-dice{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border:2px dashed var(--accent);background:var(--accent-soft);font-weight:700;font-size:14px}
-.kp-board-box{position:relative;width:100%;max-width:680px;margin:0 auto;border:3px solid var(--border);background:#f4fbff;overflow:hidden;box-shadow:0 4px 12px rgba(20,45,80,.12)}
-.kp-board-box svg{display:block;width:100%;height:auto}
-.kp-tok{position:absolute;width:32px;height:32px;border-radius:50%;transform:translate(-50%,-50%);transition:left .35s ease,top .35s ease;pointer-events:none;z-index:4;box-shadow:0 2px 6px rgba(0,0,0,.3);background:#fff}
-.kp-tok img{width:100%;height:100%;border-radius:50%;object-fit:cover;display:block}
-.kp-tok.active{z-index:6;animation:kpBob 1s ease-in-out infinite alternate}
-@keyframes kpBob{from{transform:translate(-50%,-50%) scale(1)}to{transform:translate(-50%,-62%) scale(1.12)}}
-.kp-log{max-height:110px;overflow-y:auto;font-size:12px;padding:6px 10px;border:2px solid var(--border);background:var(--surface)}
-.kp-log div{padding:2px 0;border-bottom:1px dashed var(--accent-soft)}
-@media (max-width:520px){.kp-tok{width:24px;height:24px}}
 .catalog{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:8px 0 12px}
 #view .cat-card{display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px;border:2px solid var(--border);background:var(--surface);color:var(--text);text-align:center;cursor:pointer;box-shadow:none !important;min-height:0}
 #view .cat-card img{width:100%;aspect-ratio:4/3;object-fit:cover;border:1px solid var(--border);background:var(--accent-soft)}
@@ -141,6 +122,54 @@ a{color:var(--link)}img{max-width:100%;display:block}
 .dm-pill.active{background:var(--accent);color:var(--btn-text);border-color:var(--accent-dark)}
 .dm-badge{padding:0 5px;background:#e0315c;color:#fff;font-size:11px;font-weight:700}
 #cv{touch-action:none}
+.ss-wrap{font-family:"Nunito","Zen Maru Gothic",system-ui,sans-serif;color:#3A2433;display:flex;flex-direction:column;gap:10px}
+.ss-wrap h3,.ss-banner b{font-family:"Fredoka","Nunito",sans-serif}
+.ss-banner{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px}
+.ss-banner-left{display:flex;align-items:center;gap:10px}
+.ss-sicon{width:38px;height:38px;object-fit:contain}
+.ss-help-btn{display:inline-flex;align-items:center;gap:6px;min-height:40px}
+.ss-help-btn img{width:20px;height:20px;object-fit:contain}
+.ss-players{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px}
+.ss-pcard{display:flex;align-items:center;gap:8px;padding:8px;border:2px solid var(--border);background:var(--surface)}
+.ss-pcard.turn{box-shadow:0 0 0 3px var(--accent);background:var(--accent-soft)}
+.ss-pcard>img{width:42px;height:42px;object-fit:contain;border:3px solid var(--border);border-radius:50%;background:#fff;flex-shrink:0}
+.ss-pmeta{font-size:12px;line-height:1.35;min-width:0}
+.ss-mini{width:15px;height:15px;object-fit:contain;display:inline-block;vertical-align:middle}
+.ss-controls{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;border:2px solid var(--border);background:var(--surface)}
+.ss-roll-btn{min-height:44px;padding:8px 16px;font-weight:700}
+.ss-dice{display:inline-flex;align-items:center;gap:8px;font-weight:700;font-size:14px}
+.ss-die-svg{width:28px;height:28px}
+.ss-main-grid{display:grid;grid-template-columns:minmax(0,1fr) 230px;gap:12px;align-items:start}
+.ss-board{position:relative;width:100%;max-width:720px;aspect-ratio:1/1;margin:0 auto;border:3px solid var(--border);background:#90d0f0;overflow:hidden}
+.ss-map-img{display:block;width:100%;height:100%;object-fit:cover;pointer-events:none}
+.ss-deco{position:absolute;width:11%;pointer-events:none;opacity:.92}
+.ss-deco-tree{top:2%;right:2%}
+.ss-deco-flowers{bottom:1%;left:2%}
+.ss-tok{position:absolute;width:clamp(22px,4.2vw,34px);height:clamp(22px,4.2vw,34px);border-radius:50%;border:3px solid #3A2433;background:#fff;transform:translate(-50%,-50%);transition:left .13s ease,top .13s ease;box-shadow:0 2px 6px rgba(0,0,0,.28);z-index:5;pointer-events:none}
+.ss-tok img{width:100%;height:100%;object-fit:contain;border-radius:50%}
+.ss-tok.active{z-index:7;box-shadow:0 0 0 3px #fff,0 3px 10px rgba(0,0,0,.35)}
+.ss-fork-pin{position:absolute;transform:translate(-50%,-50%);z-index:9;background:transparent !important;border:0 !important;box-shadow:none !important;padding:2px !important;display:flex;flex-direction:column;align-items:center;cursor:pointer}
+.ss-fork-pin img{width:32px;height:32px;object-fit:contain;filter:drop-shadow(0 2px 4px rgba(0,0,0,.35))}
+.ss-fork-pin span{background:#fff;color:#3A2433;font-size:10px;font-weight:700;padding:1px 4px;border:1px solid #3A2433}
+.ss-card-slot{position:relative;width:100%;max-width:210px;aspect-ratio:5/7;margin:6px auto;perspective:900px}
+.ss-card-inner{position:relative;width:100%;height:100%;transform-style:preserve-3d;transition:transform .55s ease}
+.ss-card-slot.flipping .ss-card-inner{animation:ssFlip .6s ease}
+@keyframes ssFlip{0%{transform:rotateY(180deg)}100%{transform:rotateY(0deg)}}
+.ss-card-face{position:absolute;inset:0;backface-visibility:hidden}
+.ss-card-back{transform:rotateY(180deg)}
+.ss-card-face img{width:100%;height:100%;object-fit:cover;display:block}
+.ss-slot-title,.ss-slot-text,.ss-slot-badge{position:absolute;display:flex;align-items:center;justify-content:center;text-align:center;font-weight:700;overflow:hidden;padding:2px 4px;line-height:1.15}
+.ss-slot-title{font-size:12px}
+.ss-slot-text{font-size:11px;font-weight:600}
+.ss-slot-badge{transform:translate(-50%,-50%);font-size:11px;border-radius:50%}
+.ss-log{max-height:180px;overflow-y:auto;font-size:12px}
+.ss-log div{padding:3px 0;border-bottom:1px dotted var(--border)}
+.ss-results-head{display:flex;align-items:center;gap:12px}
+.ss-results-head img{width:76px;height:76px;object-fit:contain}
+.ss-standing-row{display:flex;align-items:center;gap:10px;padding:6px 0;border-top:1px dotted var(--border)}
+.ss-standing-row img{width:38px;height:38px;object-fit:contain}
+@media (max-width:860px){.ss-main-grid{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){.ss-tok,.ss-card-inner,.ss-card-slot.flipping .ss-card-inner{transition:none;animation:none}}
 @media (max-width:768px){.catalog{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}#view .cat-card{width:100% !important}}
 body[data-view="soon"] .home{display:none}body[data-view="soon"] .soon{display:block}
 footer{padding:14px;text-align:center;font-size:12px;border-top:2px dashed var(--border);background:var(--accent-soft);color:var(--text)}
@@ -239,7 +268,7 @@ footer{padding:14px;text-align:center;font-size:12px;border-top:2px dashed var(-
      <a class="game" href="#game-plaza/difference"><img src="assets/web/games/plane.jpg" alt=""><b>Find the Difference</b></a>
      <a class="game" href="#game-plaza/quiz"><img src="assets/web/games/poster.jpg" alt=""><b>Quiz Room</b></a>
      <a class="game" href="#game-plaza/chess"><img src="assets/chess/pieces/wK.png" alt="" style="object-fit:contain;background:#ffc4e1;padding:10px"><b>Chess Room</b></a>
-     <a class="game" href="#game-plaza/path"><img src="assets/stickers/pompompurin.png" alt="" style="object-fit:contain;background:#fff4d6;padding:10px"><b>Kawaii Path</b></a></div>
+     <a class="game" href="#game-plaza/strawberry-seasons"><img src="assets/strawberry-seasons/stickers/strawberry.png" alt="" style="object-fit:contain;background:#ffeef4;padding:10px"><b>Strawberry Seasons</b></a></div>
      <p class="note in" style="margin:0">Click any game above to launch or join an active room in Game Plaza.</p></section>
 
    <section class="box lav"><h2>Community activity</h2><ul class="feed" id="home-feed">
@@ -287,6 +316,7 @@ addEventListener("hashchange",route);route();window.reroute=route;
  cal.innerHTML=h+"</tr>"})();
 </script>
 <script src="chess-pieces.config.js"></script>
+<script src="strawberry-seasons.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

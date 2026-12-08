@@ -1,0 +1,1203 @@
+{
+  "version": 1,
+  "width": 1024,
+  "height": 1024,
+  "startId": "st-1",
+  "finishId": "fn-1",
+  "tiles": [
+    {
+      "id": "st-1",
+      "x": 6.74,
+      "y": 10.06,
+      "ring": "start",
+      "type": "start",
+      "next": [
+        "st-2"
+      ]
+    },
+    {
+      "id": "st-2",
+      "x": 12.01,
+      "y": 10.06,
+      "ring": "start",
+      "type": "rest",
+      "next": [
+        "st-3"
+      ]
+    },
+    {
+      "id": "st-3",
+      "x": 17.29,
+      "y": 10.06,
+      "ring": "start",
+      "type": "rest",
+      "next": [
+        "st-4"
+      ]
+    },
+    {
+      "id": "st-4",
+      "x": 21.88,
+      "y": 9.67,
+      "ring": "start",
+      "type": "rest",
+      "next": [
+        "sf-3"
+      ]
+    },
+    {
+      "id": "sf-1",
+      "x": 23.93,
+      "y": 21.19,
+      "ring": "snowflake",
+      "type": "friends",
+      "next": [
+        "sf-2"
+      ]
+    },
+    {
+      "id": "sf-2",
+      "x": 23.93,
+      "y": 16.41,
+      "ring": "snowflake",
+      "type": "friends",
+      "next": [
+        "sf-3"
+      ]
+    },
+    {
+      "id": "sf-3",
+      "x": 25.1,
+      "y": 11.91,
+      "ring": "snowflake",
+      "type": "rest",
+      "next": [
+        "sf-4"
+      ]
+    },
+    {
+      "id": "sf-4",
+      "x": 28.03,
+      "y": 9.08,
+      "ring": "snowflake",
+      "type": "friends",
+      "next": [
+        "sf-5"
+      ]
+    },
+    {
+      "id": "sf-5",
+      "x": 31.15,
+      "y": 6.93,
+      "ring": "snowflake",
+      "type": "chance",
+      "next": [
+        "sf-6"
+      ]
+    },
+    {
+      "id": "sf-6",
+      "x": 35.25,
+      "y": 5.18,
+      "ring": "snowflake",
+      "type": "rest",
+      "next": [
+        "sf-7"
+      ]
+    },
+    {
+      "id": "sf-7",
+      "x": 39.94,
+      "y": 5.08,
+      "ring": "snowflake",
+      "type": "work",
+      "next": [
+        "sf-8"
+      ]
+    },
+    {
+      "id": "sf-8",
+      "x": 43.95,
+      "y": 6.74,
+      "ring": "snowflake",
+      "type": "growth",
+      "next": [
+        "sf-9"
+      ]
+    },
+    {
+      "id": "sf-9",
+      "x": 47.56,
+      "y": 9.08,
+      "ring": "snowflake",
+      "type": "adventure",
+      "next": [
+        "sf-10"
+      ]
+    },
+    {
+      "id": "sf-10",
+      "x": 50.68,
+      "y": 12.5,
+      "ring": "snowflake",
+      "type": "work",
+      "next": [
+        "sf-11"
+      ]
+    },
+    {
+      "id": "sf-11",
+      "x": 51.56,
+      "y": 16.99,
+      "ring": "snowflake",
+      "type": "growth",
+      "next": [
+        "sf-12"
+      ]
+    },
+    {
+      "id": "sf-12",
+      "x": 50.29,
+      "y": 21.09,
+      "ring": "snowflake",
+      "type": "friends",
+      "next": [
+        "sf-13"
+      ]
+    },
+    {
+      "id": "sf-13",
+      "x": 55.37,
+      "y": 22.07,
+      "ring": "snowflake",
+      "type": "rest",
+      "next": [
+        "su-1",
+        "sf-14"
+      ]
+    },
+    {
+      "id": "sf-14",
+      "x": 50.68,
+      "y": 25.59,
+      "ring": "snowflake",
+      "type": "friends",
+      "next": [
+        "sf-15"
+      ]
+    },
+    {
+      "id": "sf-15",
+      "x": 48.05,
+      "y": 28.71,
+      "ring": "snowflake",
+      "type": "chance",
+      "next": [
+        "sf-16"
+      ]
+    },
+    {
+      "id": "sf-16",
+      "x": 45.21,
+      "y": 30.76,
+      "ring": "snowflake",
+      "type": "rest",
+      "next": [
+        "sf-17"
+      ]
+    },
+    {
+      "id": "sf-17",
+      "x": 41.89,
+      "y": 32.62,
+      "ring": "snowflake",
+      "type": "adventure",
+      "next": [
+        "sf-18"
+      ]
+    },
+    {
+      "id": "sf-18",
+      "x": 37.89,
+      "y": 33.69,
+      "ring": "snowflake",
+      "type": "friends",
+      "next": [
+        "mp-10",
+        "sf-19"
+      ]
+    },
+    {
+      "id": "sf-19",
+      "x": 33.98,
+      "y": 32.71,
+      "ring": "snowflake",
+      "type": "chance",
+      "next": [
+        "sf-20"
+      ]
+    },
+    {
+      "id": "sf-20",
+      "x": 27.83,
+      "y": 29.1,
+      "ring": "snowflake",
+      "type": "rest",
+      "next": [
+        "sf-21"
+      ]
+    },
+    {
+      "id": "sf-21",
+      "x": 25,
+      "y": 25.98,
+      "ring": "snowflake",
+      "type": "growth",
+      "next": [
+        "sf-1"
+      ]
+    },
+    {
+      "id": "su-1",
+      "x": 58.69,
+      "y": 17.68,
+      "ring": "sun",
+      "type": "adventure",
+      "next": [
+        "su-2"
+      ]
+    },
+    {
+      "id": "su-2",
+      "x": 61.13,
+      "y": 13.38,
+      "ring": "sun",
+      "type": "work",
+      "next": [
+        "su-3"
+      ]
+    },
+    {
+      "id": "su-3",
+      "x": 64.55,
+      "y": 9.86,
+      "ring": "sun",
+      "type": "friends",
+      "next": [
+        "su-4"
+      ]
+    },
+    {
+      "id": "su-4",
+      "x": 68.75,
+      "y": 7.42,
+      "ring": "sun",
+      "type": "chance",
+      "next": [
+        "su-5"
+      ]
+    },
+    {
+      "id": "su-5",
+      "x": 73.54,
+      "y": 6.15,
+      "ring": "sun",
+      "type": "rest",
+      "next": [
+        "su-6"
+      ]
+    },
+    {
+      "id": "su-6",
+      "x": 78.42,
+      "y": 6.15,
+      "ring": "sun",
+      "type": "friends",
+      "next": [
+        "su-7"
+      ]
+    },
+    {
+      "id": "su-7",
+      "x": 83.11,
+      "y": 7.42,
+      "ring": "sun",
+      "type": "adventure",
+      "next": [
+        "su-8"
+      ]
+    },
+    {
+      "id": "su-8",
+      "x": 87.3,
+      "y": 9.86,
+      "ring": "sun",
+      "type": "growth",
+      "next": [
+        "su-9"
+      ]
+    },
+    {
+      "id": "su-9",
+      "x": 90.72,
+      "y": 13.28,
+      "ring": "sun",
+      "type": "rest",
+      "next": [
+        "su-10"
+      ]
+    },
+    {
+      "id": "su-10",
+      "x": 93.16,
+      "y": 17.48,
+      "ring": "sun",
+      "type": "chance",
+      "next": [
+        "su-11"
+      ]
+    },
+    {
+      "id": "su-11",
+      "x": 94.43,
+      "y": 22.17,
+      "ring": "sun",
+      "type": "friends",
+      "next": [
+        "su-12"
+      ]
+    },
+    {
+      "id": "su-12",
+      "x": 94.43,
+      "y": 26.76,
+      "ring": "sun",
+      "type": "rest",
+      "next": [
+        "su-13"
+      ]
+    },
+    {
+      "id": "su-13",
+      "x": 93.26,
+      "y": 31.15,
+      "ring": "sun",
+      "type": "adventure",
+      "next": [
+        "su-14"
+      ]
+    },
+    {
+      "id": "su-14",
+      "x": 91.02,
+      "y": 35.16,
+      "ring": "sun",
+      "type": "rest",
+      "next": [
+        "su-15"
+      ]
+    },
+    {
+      "id": "su-15",
+      "x": 87.89,
+      "y": 38.38,
+      "ring": "sun",
+      "type": "work",
+      "next": [
+        "su-16"
+      ]
+    },
+    {
+      "id": "su-16",
+      "x": 84.08,
+      "y": 40.82,
+      "ring": "sun",
+      "type": "adventure",
+      "next": [
+        "su-17"
+      ]
+    },
+    {
+      "id": "su-17",
+      "x": 79.79,
+      "y": 42.29,
+      "ring": "sun",
+      "type": "chance",
+      "next": [
+        "su-18"
+      ]
+    },
+    {
+      "id": "su-18",
+      "x": 75.29,
+      "y": 42.68,
+      "ring": "sun",
+      "type": "rest",
+      "next": [
+        "su-19"
+      ]
+    },
+    {
+      "id": "su-19",
+      "x": 70.9,
+      "y": 41.99,
+      "ring": "sun",
+      "type": "friends",
+      "next": [
+        "sb-7",
+        "su-20"
+      ]
+    },
+    {
+      "id": "su-20",
+      "x": 66.99,
+      "y": 40.33,
+      "ring": "sun",
+      "type": "growth",
+      "next": [
+        "su-21"
+      ]
+    },
+    {
+      "id": "su-21",
+      "x": 63.87,
+      "y": 38.18,
+      "ring": "sun",
+      "type": "work",
+      "next": [
+        "su-22"
+      ]
+    },
+    {
+      "id": "su-22",
+      "x": 61.23,
+      "y": 35.35,
+      "ring": "sun",
+      "type": "rest",
+      "next": [
+        "su-23"
+      ]
+    },
+    {
+      "id": "su-23",
+      "x": 58.98,
+      "y": 31.54,
+      "ring": "sun",
+      "type": "friends",
+      "next": [
+        "su-24"
+      ]
+    },
+    {
+      "id": "su-24",
+      "x": 57.71,
+      "y": 27.15,
+      "ring": "sun",
+      "type": "chance",
+      "next": [
+        "su-1"
+      ]
+    },
+    {
+      "id": "mp-1",
+      "x": 5.47,
+      "y": 42.48,
+      "ring": "maple",
+      "type": "friends",
+      "next": [
+        "mp-2"
+      ]
+    },
+    {
+      "id": "mp-2",
+      "x": 6.45,
+      "y": 38.38,
+      "ring": "maple",
+      "type": "adventure",
+      "next": [
+        "mp-3"
+      ]
+    },
+    {
+      "id": "mp-3",
+      "x": 9.77,
+      "y": 37.3,
+      "ring": "maple",
+      "type": "work",
+      "next": [
+        "mp-4"
+      ]
+    },
+    {
+      "id": "mp-4",
+      "x": 13.48,
+      "y": 37.11,
+      "ring": "maple",
+      "type": "rest",
+      "next": [
+        "mp-5"
+      ]
+    },
+    {
+      "id": "mp-5",
+      "x": 16.21,
+      "y": 33.89,
+      "ring": "maple",
+      "type": "friends",
+      "next": [
+        "mp-6"
+      ]
+    },
+    {
+      "id": "mp-6",
+      "x": 18.55,
+      "y": 31.35,
+      "ring": "maple",
+      "type": "adventure",
+      "next": [
+        "mp-7"
+      ]
+    },
+    {
+      "id": "mp-7",
+      "x": 22.46,
+      "y": 31.25,
+      "ring": "maple",
+      "type": "friends",
+      "next": [
+        "mp-8"
+      ]
+    },
+    {
+      "id": "mp-8",
+      "x": 24.8,
+      "y": 33.69,
+      "ring": "maple",
+      "type": "work",
+      "next": [
+        "mp-9"
+      ]
+    },
+    {
+      "id": "mp-9",
+      "x": 30.47,
+      "y": 38.09,
+      "ring": "maple",
+      "type": "work",
+      "next": [
+        "mp-10"
+      ]
+    },
+    {
+      "id": "mp-10",
+      "x": 35.25,
+      "y": 38.28,
+      "ring": "maple",
+      "type": "adventure",
+      "next": [
+        "mp-11"
+      ]
+    },
+    {
+      "id": "mp-11",
+      "x": 36.62,
+      "y": 41.99,
+      "ring": "maple",
+      "type": "friends",
+      "next": [
+        "mp-12"
+      ]
+    },
+    {
+      "id": "mp-12",
+      "x": 36.62,
+      "y": 46.48,
+      "ring": "maple",
+      "type": "chance",
+      "next": [
+        "mp-13"
+      ]
+    },
+    {
+      "id": "mp-13",
+      "x": 34.96,
+      "y": 50.88,
+      "ring": "maple",
+      "type": "rest",
+      "next": [
+        "mp-14"
+      ]
+    },
+    {
+      "id": "mp-14",
+      "x": 33.3,
+      "y": 54.79,
+      "ring": "maple",
+      "type": "work",
+      "next": [
+        "mp-15"
+      ]
+    },
+    {
+      "id": "mp-15",
+      "x": 30.27,
+      "y": 56.84,
+      "ring": "maple",
+      "type": "adventure",
+      "next": [
+        "mp-16"
+      ]
+    },
+    {
+      "id": "mp-16",
+      "x": 26.56,
+      "y": 58.3,
+      "ring": "maple",
+      "type": "growth",
+      "next": [
+        "mp-17"
+      ]
+    },
+    {
+      "id": "mp-17",
+      "x": 18.75,
+      "y": 59.18,
+      "ring": "maple",
+      "type": "rest",
+      "next": [
+        "bl-4",
+        "mp-18"
+      ]
+    },
+    {
+      "id": "mp-18",
+      "x": 14.55,
+      "y": 58.11,
+      "ring": "maple",
+      "type": "friends",
+      "next": [
+        "mp-19"
+      ]
+    },
+    {
+      "id": "mp-19",
+      "x": 10.35,
+      "y": 55.76,
+      "ring": "maple",
+      "type": "adventure",
+      "next": [
+        "mp-20"
+      ]
+    },
+    {
+      "id": "mp-20",
+      "x": 7.52,
+      "y": 51.66,
+      "ring": "maple",
+      "type": "rest",
+      "next": [
+        "mp-21"
+      ]
+    },
+    {
+      "id": "mp-21",
+      "x": 5.66,
+      "y": 47.17,
+      "ring": "maple",
+      "type": "chance",
+      "next": [
+        "mp-1"
+      ]
+    },
+    {
+      "id": "bl-1",
+      "x": 7.42,
+      "y": 75.29,
+      "ring": "blossom",
+      "type": "friends",
+      "next": [
+        "bl-2"
+      ]
+    },
+    {
+      "id": "bl-2",
+      "x": 8.59,
+      "y": 71.58,
+      "ring": "blossom",
+      "type": "friends",
+      "next": [
+        "bl-3"
+      ]
+    },
+    {
+      "id": "bl-3",
+      "x": 12.4,
+      "y": 68.46,
+      "ring": "blossom",
+      "type": "adventure",
+      "next": [
+        "bl-4"
+      ]
+    },
+    {
+      "id": "bl-4",
+      "x": 17.58,
+      "y": 68.07,
+      "ring": "blossom",
+      "type": "rest",
+      "next": [
+        "bl-5"
+      ]
+    },
+    {
+      "id": "bl-5",
+      "x": 33.59,
+      "y": 68.07,
+      "ring": "blossom",
+      "type": "friends",
+      "next": [
+        "bl-6"
+      ]
+    },
+    {
+      "id": "bl-6",
+      "x": 38.77,
+      "y": 68.46,
+      "ring": "blossom",
+      "type": "work",
+      "next": [
+        "bl-7"
+      ]
+    },
+    {
+      "id": "bl-7",
+      "x": 42.48,
+      "y": 71.58,
+      "ring": "blossom",
+      "type": "growth",
+      "next": [
+        "bl-8"
+      ]
+    },
+    {
+      "id": "bl-8",
+      "x": 43.75,
+      "y": 75.29,
+      "ring": "blossom",
+      "type": "rest",
+      "next": [
+        "sb-26",
+        "bl-9"
+      ]
+    },
+    {
+      "id": "bl-9",
+      "x": 42.97,
+      "y": 78.91,
+      "ring": "blossom",
+      "type": "friends",
+      "next": [
+        "bl-10"
+      ]
+    },
+    {
+      "id": "bl-10",
+      "x": 39.26,
+      "y": 82.42,
+      "ring": "blossom",
+      "type": "friends",
+      "next": [
+        "bl-11"
+      ]
+    },
+    {
+      "id": "bl-11",
+      "x": 39.65,
+      "y": 87.6,
+      "ring": "blossom",
+      "type": "work",
+      "next": [
+        "bl-12"
+      ]
+    },
+    {
+      "id": "bl-12",
+      "x": 38.18,
+      "y": 92.19,
+      "ring": "blossom",
+      "type": "rest",
+      "next": [
+        "bl-13"
+      ]
+    },
+    {
+      "id": "bl-13",
+      "x": 33.98,
+      "y": 94.92,
+      "ring": "blossom",
+      "type": "chance",
+      "next": [
+        "bl-14"
+      ]
+    },
+    {
+      "id": "bl-14",
+      "x": 29.2,
+      "y": 94.63,
+      "ring": "blossom",
+      "type": "rest",
+      "next": [
+        "bl-15"
+      ]
+    },
+    {
+      "id": "bl-15",
+      "x": 25.59,
+      "y": 92.38,
+      "ring": "blossom",
+      "type": "work",
+      "next": [
+        "bl-16"
+      ]
+    },
+    {
+      "id": "bl-16",
+      "x": 21.88,
+      "y": 94.63,
+      "ring": "blossom",
+      "type": "rest",
+      "next": [
+        "bl-17"
+      ]
+    },
+    {
+      "id": "bl-17",
+      "x": 17.19,
+      "y": 94.92,
+      "ring": "blossom",
+      "type": "adventure",
+      "next": [
+        "bl-18"
+      ]
+    },
+    {
+      "id": "bl-18",
+      "x": 12.99,
+      "y": 92.19,
+      "ring": "blossom",
+      "type": "rest",
+      "next": [
+        "bl-19"
+      ]
+    },
+    {
+      "id": "bl-19",
+      "x": 11.52,
+      "y": 87.5,
+      "ring": "blossom",
+      "type": "friends",
+      "next": [
+        "bl-20"
+      ]
+    },
+    {
+      "id": "bl-20",
+      "x": 11.82,
+      "y": 82.42,
+      "ring": "blossom",
+      "type": "rest",
+      "next": [
+        "bl-21"
+      ]
+    },
+    {
+      "id": "bl-21",
+      "x": 8.2,
+      "y": 79,
+      "ring": "blossom",
+      "type": "growth",
+      "next": [
+        "bl-1"
+      ]
+    },
+    {
+      "id": "sb-1",
+      "x": 52.05,
+      "y": 68.16,
+      "ring": "strawberry",
+      "type": "friends",
+      "next": [
+        "sb-2"
+      ]
+    },
+    {
+      "id": "sb-2",
+      "x": 52.73,
+      "y": 63.38,
+      "ring": "strawberry",
+      "type": "chance",
+      "next": [
+        "sb-3"
+      ]
+    },
+    {
+      "id": "sb-3",
+      "x": 54.88,
+      "y": 59.08,
+      "ring": "strawberry",
+      "type": "rest",
+      "next": [
+        "sb-4"
+      ]
+    },
+    {
+      "id": "sb-4",
+      "x": 57.52,
+      "y": 55.08,
+      "ring": "strawberry",
+      "type": "adventure",
+      "next": [
+        "sb-5"
+      ]
+    },
+    {
+      "id": "sb-5",
+      "x": 60.64,
+      "y": 51.46,
+      "ring": "strawberry",
+      "type": "friends",
+      "next": [
+        "sb-6"
+      ]
+    },
+    {
+      "id": "sb-6",
+      "x": 64.94,
+      "y": 50.68,
+      "ring": "strawberry",
+      "type": "chance",
+      "next": [
+        "sb-7"
+      ]
+    },
+    {
+      "id": "sb-7",
+      "x": 69.73,
+      "y": 50.2,
+      "ring": "strawberry",
+      "type": "rest",
+      "next": [
+        "sb-8"
+      ]
+    },
+    {
+      "id": "sb-8",
+      "x": 79.2,
+      "y": 50.98,
+      "ring": "strawberry",
+      "type": "rest",
+      "next": [
+        "sb-9"
+      ]
+    },
+    {
+      "id": "sb-9",
+      "x": 83.98,
+      "y": 51.27,
+      "ring": "strawberry",
+      "type": "work",
+      "next": [
+        "sb-10"
+      ]
+    },
+    {
+      "id": "sb-10",
+      "x": 87.6,
+      "y": 54.69,
+      "ring": "strawberry",
+      "type": "growth",
+      "next": [
+        "sb-11"
+      ]
+    },
+    {
+      "id": "sb-11",
+      "x": 90.33,
+      "y": 58.79,
+      "ring": "strawberry",
+      "type": "rest",
+      "next": [
+        "sb-12"
+      ]
+    },
+    {
+      "id": "sb-12",
+      "x": 92.58,
+      "y": 62.89,
+      "ring": "strawberry",
+      "type": "friends",
+      "next": [
+        "sb-13"
+      ]
+    },
+    {
+      "id": "sb-13",
+      "x": 93.36,
+      "y": 67.77,
+      "ring": "strawberry",
+      "type": "growth",
+      "next": [
+        "sb-14"
+      ]
+    },
+    {
+      "id": "sb-14",
+      "x": 92.77,
+      "y": 72.75,
+      "ring": "strawberry",
+      "type": "adventure",
+      "next": [
+        "sb-15"
+      ]
+    },
+    {
+      "id": "sb-15",
+      "x": 91.11,
+      "y": 77.44,
+      "ring": "strawberry",
+      "type": "chance",
+      "next": [
+        "sb-16"
+      ]
+    },
+    {
+      "id": "sb-16",
+      "x": 88.67,
+      "y": 81.84,
+      "ring": "strawberry",
+      "type": "friends",
+      "next": [
+        "sb-17"
+      ]
+    },
+    {
+      "id": "sb-17",
+      "x": 85.35,
+      "y": 86.23,
+      "ring": "strawberry",
+      "type": "rest",
+      "next": [
+        "fn-1",
+        "sb-18"
+      ]
+    },
+    {
+      "id": "sb-18",
+      "x": 81.45,
+      "y": 90.33,
+      "ring": "strawberry",
+      "type": "growth",
+      "next": [
+        "sb-19"
+      ]
+    },
+    {
+      "id": "sb-19",
+      "x": 77.05,
+      "y": 93.26,
+      "ring": "strawberry",
+      "type": "work",
+      "next": [
+        "sb-20"
+      ]
+    },
+    {
+      "id": "sb-20",
+      "x": 71.88,
+      "y": 94.24,
+      "ring": "strawberry",
+      "type": "rest",
+      "next": [
+        "sb-21"
+      ]
+    },
+    {
+      "id": "sb-21",
+      "x": 66.89,
+      "y": 92.48,
+      "ring": "strawberry",
+      "type": "friends",
+      "next": [
+        "sb-22"
+      ]
+    },
+    {
+      "id": "sb-22",
+      "x": 62.89,
+      "y": 89.36,
+      "ring": "strawberry",
+      "type": "rest",
+      "next": [
+        "sb-23"
+      ]
+    },
+    {
+      "id": "sb-23",
+      "x": 59.57,
+      "y": 85.64,
+      "ring": "strawberry",
+      "type": "adventure",
+      "next": [
+        "sb-24"
+      ]
+    },
+    {
+      "id": "sb-24",
+      "x": 56.64,
+      "y": 81.74,
+      "ring": "strawberry",
+      "type": "growth",
+      "next": [
+        "sb-25"
+      ]
+    },
+    {
+      "id": "sb-25",
+      "x": 54.3,
+      "y": 77.44,
+      "ring": "strawberry",
+      "type": "rest",
+      "next": [
+        "sb-26"
+      ]
+    },
+    {
+      "id": "sb-26",
+      "x": 48.05,
+      "y": 73.83,
+      "ring": "strawberry",
+      "type": "friends",
+      "next": [
+        "sb-27"
+      ]
+    },
+    {
+      "id": "sb-27",
+      "x": 52.64,
+      "y": 72.95,
+      "ring": "strawberry",
+      "type": "adventure",
+      "next": [
+        "sb-1"
+      ]
+    },
+    {
+      "id": "fn-1",
+      "x": 91.11,
+      "y": 91.7,
+      "ring": "finish",
+      "type": "finish",
+      "next": []
+    }
+  ]
+}

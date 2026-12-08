@@ -1,0 +1,33 @@
+{
+  "minPlayers": 2,
+  "maxPlayers": 4,
+  "startingStrawberries": 5,
+  "startingHappiness": 0,
+  "seasons": ["spring", "summer", "autumn", "winter"],
+  "roundsPerSeason": 5,
+  "earlyFinishBonus": 4,
+  "turnTimerSeconds": 30,
+  "effects": {
+    "friends":   { "happiness": 1, "springHappiness": 2 },
+    "adventure": { "happiness": 2, "strawberries": -1 },
+    "work":      { "strawberries": 2, "summerStrawberries": 4 },
+    "growth":    { "happiness": 1, "study": 1 },
+    "rest":      { "strawberries": 1 }
+  },
+  "milestones": {
+    "graduate":      { "label": "Graduate",      "season": "spring", "studyTarget": 3, "happiness": 3 },
+    "traveler":      { "label": "Traveler",      "season": "summer", "adventureTarget": 3, "happiness": 3 },
+    "homeowner":     { "label": "Homeowner",     "season": "autumn", "housePrice": 8, "happiness": 3 },
+    "friend-circle": { "label": "Friend Circle", "season": "any",    "friendsTarget": 5, "happiness": 3 }
+  },
+  "winterScoring": {
+    "strawberriesPerHappiness": 3,
+    "happinessPerMilestone": 3
+  },
+  "characters": [
+    { "id": "hello-kitty", "name": "Hello Kitty", "img": "assets/strawberry-seasons/characters/hello-kitty.png", "color": "#e25d83" },
+    { "id": "my-melody",   "name": "My Melody",   "img": "assets/strawberry-seasons/characters/my-melody.png",   "color": "#e985a8" },
+    { "id": "keroppi",     "name": "Keroppi",     "img": "assets/strawberry-seasons/characters/keroppi.png",     "color": "#5ca355" },
+    { "id": "tuxedo-sam",  "name": "Tuxedo Sam",  "img": "assets/strawberry-seasons/characters/tuxedo-sam.png",  "color": "#4f8ec4" }
+  ]
+}

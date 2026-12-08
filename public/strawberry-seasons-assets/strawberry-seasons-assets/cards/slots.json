@@ -1,0 +1,12 @@
+{
+  "note": "Approximate slot boxes in percent of the 500x700 card, measured from the images. Title text starts after the season icon (x=22). Verify visually.",
+  "ink": "#3A2433",
+  "cards": {
+    "summer":     { "title": {"x":22,"y":7,"w":66,"h":10}, "text": {"x":10,"y":61,"w":80,"h":16}, "badge": {"cx":87.5,"cy":86.5,"r":8.5} },
+    "winter":     { "title": {"x":22,"y":7,"w":63,"h":10}, "text": {"x":8,"y":61,"w":80,"h":16},  "badge": {"cx":87.5,"cy":86.5,"r":8.5} },
+    "spring":     { "title": {"x":22,"y":7,"w":65,"h":10}, "text": {"x":10,"y":61,"w":80,"h":16}, "badge": {"cx":87.5,"cy":86.5,"r":8.5} },
+    "autumn":     { "title": {"x":22,"y":7,"w":66,"h":10}, "text": {"x":10,"y":62,"w":80,"h":16}, "badge": {"cx":86.5,"cy":86.5,"r":8.5} },
+    "strawberry": { "title": {"x":22,"y":7,"w":66,"h":10}, "text": {"x":10,"y":62,"w":80,"h":16}, "badge": {"cx":86.5,"cy":86.5,"r":8.5} }
+  },
+  "known_issue": "The winter card is shifted about 2-3% to the left compared with the others; the per-card values above already account for it."
+}

@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Strawberry Seasons - Dev Board Editor</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 16px; background: #eef6fb; color: #243447; }
+  .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+  button, select, input { padding: 6px 10px; border: 1px solid #88aacc; border-radius: 6px; background: #fff; font: inherit; }
+  button { cursor: pointer; background: #2d76a8; color: #fff; border-color: #20577d; }
+  button.alt { background: #fff; color: #243447; }
+  .layout { display: grid; grid-template-columns: minmax(320px, 760px) 280px; gap: 16px; align-items: start; }
+  .stage { position: relative; width: 100%; border: 2px solid #76b5da; background: #90d0f0; user-select: none; }
+  .stage img { display: block; width: 100%; height: auto; pointer-events: none; }
+  .stage svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .node { position: absolute; width: 18px; height: 18px; border-radius: 50%; transform: translate(-50%, -50%); border: 2px solid #243447; cursor: grab; font-size: 9px; display: flex; align-items: center; justify-content: center; font-weight: 700; }
+  .node.sel { outline: 3px solid #e0315c; z-index: 10; }
+  .panel { background: #fff; border: 1px solid #88aacc; padding: 12px; border-radius: 8px; display: flex; flex-direction: column; gap: 8px; }
+  .err { color: #b01840; font-size: 13px; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<h2>Strawberry Seasons - Dev Board Editor</h2>
+<div class="bar">
+  <label>Load board.json <input type="file" id="load-json" accept=".json"></label>
+  <button type="button" id="mode-add" class="alt">Add Tile Mode: OFF</button>
+  <button type="button" id="mode-link" class="alt">Link Next Mode: OFF</button>
+  <button type="button" id="btn-validate" class="alt">Validate</button>
+  <button type="button" id="btn-export">Export board.json</button>
+</div>
+<div class="layout">
+  <div class="stage" id="stage">
+    <img src="../public/assets/strawberry-seasons/map/board-map.png" alt="Board map">
+    <svg id="edges" viewBox="0 0 100 100" preserveAspectRatio="none"></svg>
+  </div>
+  <div class="panel" id="panel">
+    <b>Selected Tile</b>
+    <div id="info">Click a tile on the map to edit, drag to move, or toggle Add/Link mode.</div>
+    <div id="status" class="err"></div>
+  </div>
+</div>
+<script>
+const COLORS = {
+  friends: "#f8cfd6", adventure: "#fabe86", work: "#f9eba3",
+  growth: "#c6deb0", chance: "#c2e3ef", rest: "#ffffff", start: "#ffe680", finish: "#ffd0d8"
+};
+let board = { version: 1, width: 1024, height: 1024, startId: "st-1", finishId: "fn-1", tiles: [] };
+let selId = null, addMode = false, linkMode = false, dragId = null;
+const $ = s => document.querySelector(s);
+
+fetch("../public/assets/strawberry-seasons/board.json").then(r => r.ok ? r.json() : null).then(j => {
+  if (j) { board = j; render(); }
+}).catch(() => {});
+
+$("#load-json").onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  board = JSON.parse(await f.text()); selId = null; render();
+};
+$("#mode-add").onclick = () => { addMode = !addMode; linkMode = false; updateModes(); };
+$("#mode-link").onclick = () => { linkMode = !linkMode; addMode = false; updateModes(); };
+function updateModes() {
+  $("#mode-add").textContent = "Add Tile Mode: " + (addMode ? "ON" : "OFF");
+  $("#mode-link").textContent = "Link Next Mode: " + (linkMode ? "ON" : "OFF");
+}
+
+function render() {
+  const stage = $("#stage"), edges = $("#edges");
+  stage.querySelectorAll(".node").forEach(n => n.remove());
+  const byId = new Map(board.tiles.map(t => [t.id, t]));
+  edges.innerHTML = board.tiles.flatMap(t => (t.next || []).map(nid => {
+    const n = byId.get(nid);
+    return n ? `<line x1="${t.x}" y1="${t.y}" x2="${n.x}" y2="${n.y}" stroke="#243447" stroke-width="0.35" stroke-opacity="0.7"/>` : "";
+  })).join("");
+
+  for (const t of board.tiles) {
+    const el = document.createElement("div");
+    el.className = "node" + (t.id === selId ? " sel" : "");
+    el.style.left = t.x + "%"; el.style.top = t.y + "%";
+    el.style.background = COLORS[t.type] || "#fff";
+    el.title = `${t.id} (${t.ring}, ${t.type})`;
+    el.textContent = (t.next || []).length > 1 ? "F" : "";
+    el.onpointerdown = ev => {
+      ev.stopPropagation();
+      if (linkMode && selId && selId !== t.id) {
+        const src = byId.get(selId);
+        if (src) {
+          if (src.next.includes(t.id)) src.next = src.next.filter(x => x !== t.id);
+          else src.next.push(t.id);
+          render();
+        }
+        return;
+      }
+      selId = t.id; dragId = t.id; el.setPointerCapture(ev.pointerId); renderPanel();
+      stage.querySelectorAll(".node").forEach(n => n.classList.toggle("sel", n === el));
+    };
+    el.onpointermove = ev => {
+      if (dragId !== t.id) return;
+      const r = stage.getBoundingClientRect();
+      t.x = +Math.max(0, Math.min(100, ((ev.clientX - r.left) / r.width) * 100)).toFixed(2);
+      t.y = +Math.max(0, Math.min(100, ((ev.clientY - r.top) / r.height) * 100)).toFixed(2);
+      el.style.left = t.x + "%"; el.style.top = t.y + "%";
+    };
+    el.onpointerup = () => { if (dragId === t.id) { dragId = null; render(); } };
+    stage.append(el);
+  }
+  renderPanel();
+}
+
+$("#stage").onclick = ev => {
+  if (!addMode) return;
+  const r = $("#stage").getBoundingClientRect();
+  const x = +(((ev.clientX - r.left) / r.width) * 100).toFixed(2);
+  const y = +(((ev.clientY - r.top) / r.height) * 100).toFixed(2);
+  const id = "t-" + (board.tiles.length + 1);
+  board.tiles.push({ id, x, y, ring: "snowflake", type: "rest", next: [] });
+  selId = id; render();
+};
+
+function renderPanel() {
+  const t = board.tiles.find(x => x.id === selId);
+  if (!t) { $("#info").textContent = `Tiles: ${board.tiles.length}. Click a tile to edit.`; return; }
+  $("#info").innerHTML = `
+    <div><b>ID:</b> ${t.id}</div>
+    <div><b>Pos:</b> ${t.x}%, ${t.y}%</div>
+    <label>Ring <select id="ed-ring">${["start","snowflake","sun","maple","blossom","strawberry","finish"].map(r=>`<option ${t.ring===r?"selected":""}>${r}</option>`).join("")}</select></label>
+    <label>Type <select id="ed-type">${Object.keys(COLORS).map(tp=>`<option ${t.type===tp?"selected":""}>${tp}</option>`).join("")}</select></label>
+    <div><b>Next:</b> ${(t.next || []).join(", ") || "none"}</div>
+    <button type="button" id="ed-del" class="alt">Delete Tile</button>
+  `;
+  $("#ed-ring").onchange = e => { t.ring = e.target.value; render(); };
+  $("#ed-type").onchange = e => { t.type = e.target.value; render(); };
+  $("#ed-del").onclick = () => {
+    board.tiles = board.tiles.filter(x => x.id !== t.id);
+    board.tiles.forEach(x => x.next = (x.next || []).filter(n => n !== t.id));
+    selId = null; render();
+  };
+}
+
+$("#btn-validate").onclick = () => {
+  const byId = new Map(board.tiles.map(t => [t.id, t]));
+  const errs = [];
+  for (const t of board.tiles) {
+    for (const n of t.next || []) if (!byId.has(n)) errs.push(`Broken link ${t.id}->${n}`);
+    if (t.id !== board.finishId && !(t.next || []).length) errs.push(`Dead end ${t.id}`);
+  }
+  $("#status").textContent = errs.length ? errs.join("\n") : `Valid (${board.tiles.length} tiles).`;
+};
+
+$("#btn-export").onclick = () => {
+  const a = document.createElement("a");
+  a.download = "board.json";
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(board, null, 2)], { type: "application/json" }));
+  a.click();
+};
+</script>
+</body>
+</html>

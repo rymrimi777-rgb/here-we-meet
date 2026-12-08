@@ -1,6 +1,7 @@
 // HWM phases 2-5: social platform, six game modes, multiplayer, achievements and hardening
 const express=require("express"),fs=require("fs"),path=require("path"),crypto=require("crypto"),http=require("http");
 const {DatabaseSync}=require("node:sqlite"),{WebSocketServer}=require("ws"),{Chess}=require("chess.js");
+const SS=require("./games/strawberry-seasons");
 const dbPath=process.env.DATABASE_PATH||path.join(__dirname,"hwm.db");
 fs.mkdirSync(path.dirname(dbPath),{recursive:true});
 const uploadsDir=process.env.UPLOADS_DIR||path.join(path.dirname(dbPath),"uploads");
@@ -141,7 +142,7 @@ app.get("/api/messages/:name",need,(req,res)=>{const targetName=clean(req.params
 app.post("/api/messages/:name/read",need,(req,res)=>{const u=one("SELECT id FROM users WHERE name=?",clean(req.params.name,16));if(!u)return res.status(404).json({error:"User not found"});run("UPDATE msgs SET read=1 WHERE a=? AND b=?",u.id,req.me.id);res.json({ok:1})});
 app.get("/api/inbox",need,(req,res)=>res.json(q("SELECT u.name,u.avatar,COUNT(*) unread FROM msgs m JOIN users u ON u.id=m.a WHERE m.b=? AND m.read=0 GROUP BY u.id",req.me.id)));
 // ---- gaming profiles, achievements and score history ----
-const ACHIEVEMENTS=[["first-room","Room host","Create your first game room."],["first-win","First victory","Finish a game."],["puzzle-fan","Puzzle fan","Finish 3 games."],["social-player","Social player","Play a game with another person."],["chess-win","Chess champion","Win a Chess Room match."],["path-win","Kawaii traveler","Win a Kawaii Path board race."]];
+const ACHIEVEMENTS=[["first-room","Room host","Create your first game room."],["first-win","First victory","Finish a game."],["puzzle-fan","Puzzle fan","Finish 3 games."],["social-player","Social player","Play a game with another person."],["chess-win","Chess champion","Win a Chess Room match."],["strawberry-seasons-win","Village champion","Win a game of Strawberry Seasons."]];
 function award(uid,key){run("INSERT OR IGNORE INTO achievements(uid,key,earned) VALUES(?,?,?)",uid,key,Date.now())}
 app.get("/api/gaming-profile/:name",need,(req,res)=>{const u=one("SELECT id,name,avatar FROM users WHERE name=?",req.params.name);if(!u)return res.status(404).json({error:"No such player"});const scores=q("SELECT game,MAX(score) best,COUNT(*) played FROM scores WHERE uid=? GROUP BY game ORDER BY played DESC",u.id);const recent=q("SELECT game,score,ts FROM scores WHERE uid=? ORDER BY ts DESC LIMIT 12",u.id);const achievements=q("SELECT key,earned FROM achievements WHERE uid=? ORDER BY earned DESC",u.id);res.json({user:u,scores,recent,achievements,allAchievements:ACHIEVEMENTS.map(([key,title,desc])=>({key,title,desc,earned:achievements.some(a=>a.key===key)}))})});
 app.get("/api/achievements",need,(req,res)=>res.json(ACHIEVEMENTS.map(([key,title,desc])=>({key,title,desc,earned:!!one("SELECT 1 FROM achievements WHERE uid=? AND key=?",req.me.id,key)}))));
@@ -160,117 +161,34 @@ const rooms=new Map(); // id -> {id,name,game,pub,host,players:Map(uid->{name,av
 const leaveTimers=new Map();
 const clearLeaveTimer=(rid,uid)=>{const k=rid+":"+uid,t=leaveTimers.get(k);if(t){clearTimeout(t);leaveTimers.delete(k)}};
 const hasRoomSocket=(rid,uid,except)=>{for(const w of online.get(uid)||[])if(w!==except&&w.readyState===1&&w.room===rid)return true;return false};
-const GAMES={jigsaw:"Jigsaw Puzzle",coloring:"Coloring Room",memory:"Memory Match",difference:"Find the Difference",quiz:"Quiz Room",crossword:"Crossword Puzzle",chess:"Chess Room",path:"Kawaii Path"};
+const GAMES={jigsaw:"Jigsaw Puzzle",coloring:"Coloring Room",memory:"Memory Match",difference:"Find the Difference",quiz:"Quiz Room",crossword:"Crossword Puzzle",chess:"Chess Room","strawberry-seasons":"Strawberry Seasons"};
 const chessEngines=new Map();
 const chessTimers=new Map();
-const pathTimers=new Map();
 const quizTimers=new Map();
-function clearRoomExtras(rid){chessEngines.delete(rid);const t=chessTimers.get(rid);if(t){clearInterval(t);chessTimers.delete(rid)}const pt=pathTimers.get(rid);if(pt){clearInterval(pt);pathTimers.delete(rid)}const qt=quizTimers.get(rid);if(qt){clearTimeout(qt);quizTimers.delete(rid)}}
-const PATH_TILES=[
- {id:0,zone:"park",kind:"start",val:0,label:"Park Gate",icon:"🏁",sub:"Start"},
- {id:1,zone:"park",kind:"plus",val:2,item:"apple",label:"Apple Tree",icon:"🍎",sub:"+1 🍎 (+2)"},
- {id:2,zone:"park",kind:"disco",val:1,label:"Disco Ball",icon:"🪩",sub:"All +1"},
- {id:3,zone:"park",kind:"extra",val:0,label:"Sunny Swing",icon:"🎲",sub:"Extra roll"},
- {id:4,zone:"park",kind:"minus",val:2,label:"Muddy Puddle",icon:"💧",sub:"-2 pts"},
- {id:5,zone:"park",kind:"plus",val:3,item:"star",label:"Kite Hill",icon:"⭐",sub:"+1 ⭐ (+3)"},
- {id:6,zone:"park",kind:"rainbow",val:0,label:"Rainbow Arch",icon:"🌈",sub:"Swap!"},
- {id:7,zone:"park",kind:"skip",val:0,label:"Park Bench",icon:"💤",sub:"Skip turn"},
- {id:8,zone:"cafe",kind:"plus",val:2,item:"apple",label:"Apple Pie",icon:"🥧",sub:"+1 🍎 (+2)"},
- {id:9,zone:"cafe",kind:"plus",val:2,label:"Latte Art",icon:"☕",sub:"+2 pts"},
- {id:10,zone:"cafe",kind:"minus",val:2,label:"Spilled Milk",icon:"🥛",sub:"-2 pts"},
- {id:11,zone:"cafe",kind:"extra",val:0,label:"Cream Boost",icon:"🎲",sub:"Extra roll"},
- {id:12,zone:"cafe",kind:"disco",val:1,label:"Cafe Jukebox",icon:"🪩",sub:"All +1"},
- {id:13,zone:"cafe",kind:"plus",val:3,item:"star",label:"Starry Macaron",icon:"⭐",sub:"+1 ⭐ (+3)"},
- {id:14,zone:"cafe",kind:"rainbow",val:0,label:"Sugar Rainbow",icon:"🌈",sub:"Swap!"},
- {id:15,zone:"cafe",kind:"skip",val:0,label:"Cozy Nap",icon:"💤",sub:"Skip turn"},
- {id:16,zone:"strawberry",kind:"plus",val:2,item:"apple",label:"Orchard Jam",icon:"🍎",sub:"+1 🍎 (+2)"},
- {id:17,zone:"strawberry",kind:"plus",val:3,label:"Berry Cake",icon:"🍰",sub:"+3 pts"},
- {id:18,zone:"strawberry",kind:"skip",val:0,label:"Tea Break",icon:"💤",sub:"Skip turn"},
- {id:19,zone:"strawberry",kind:"rainbow",val:0,label:"Berry Rainbow",icon:"🌈",sub:"Swap!"},
- {id:20,zone:"strawberry",kind:"minus",val:2,label:"Sour Drops",icon:"🍬",sub:"-2 pts"},
- {id:21,zone:"strawberry",kind:"extra",val:0,label:"Berry Hop",icon:"🎲",sub:"Extra roll"},
- {id:22,zone:"strawberry",kind:"disco",val:1,label:"Disco Party",icon:"🪩",sub:"All +1"},
- {id:23,zone:"strawberry",kind:"plus",val:3,item:"star",label:"Wish Cushion",icon:"⭐",sub:"+1 ⭐ (+3)"},
- {id:24,zone:"bus",kind:"plus",val:2,item:"apple",label:"Snack Stop",icon:"🍎",sub:"+1 🍎 (+2)"},
- {id:25,zone:"bus",kind:"minus",val:3,label:"Missed Bus",icon:"🚌",sub:"-3 pts"},
- {id:26,zone:"bus",kind:"disco",val:1,label:"Street Lights",icon:"🪩",sub:"All +1"},
- {id:27,zone:"bus",kind:"rainbow",val:0,label:"Rainbow Pass",icon:"🌈",sub:"Swap!"},
- {id:28,zone:"bus",kind:"extra",val:0,label:"Express Hop",icon:"🎲",sub:"Extra roll"},
- {id:29,zone:"bus",kind:"plus",val:3,item:"star",label:"Twilight Star",icon:"⭐",sub:"+1 ⭐ (+3)"},
- {id:30,zone:"bus",kind:"skip",val:0,label:"Red Light",icon:"💤",sub:"Skip turn"},
- {id:31,zone:"bus",kind:"finish",val:5,label:"Dreamy Town",icon:"🏆",sub:"Finish +5"}
-];
-const PATH_COLORS=["#e84a8a","#3290d6","#2fa866","#e08d1a"];
-function advancePathTurn(st){
- const n=st.players.length;
- for(let step=1;step<=n*2;step++){
-  const idx=(st.turnIdx+step)%n,pl=st.players[idx];
-  if(pl.skip>0){pl.skip--;st.log=[...st.log,pl.name+" skipped a turn (💤)"].slice(-12);continue}
-  st.turnIdx=idx;break;
- }
- st.turnDeadline=Date.now()+st.turnSec*1000;
-}
-function finishPathGame(r){
- const st=r.state;if(!st||st.finished)return;
- st.finished=true;
- const pt=pathTimers.get(r.id);if(pt){clearInterval(pt);pathTimers.delete(r.id)}
- const ranked=[...st.players].sort((a,b)=>(b.score-a.score)||((b.id===st.firstFinisher?1:0)-(a.id===st.firstFinisher?1:0))||(b.pos-a.pos));
- st.winner=ranked[0].name;st.winnerId=ranked[0].id;
+const ssTimers=new Map();
+function clearRoomExtras(rid){chessEngines.delete(rid);const t=chessTimers.get(rid);if(t){clearInterval(t);chessTimers.delete(rid)}const qt=quizTimers.get(rid);if(qt){clearTimeout(qt);quizTimers.delete(rid)}const st=ssTimers.get(rid);if(st){clearInterval(st);ssTimers.delete(rid)}}
+function finishStrawberrySeasons(r){
+ const st=r.state;if(!st||!st.finished)return;
+ const t=ssTimers.get(r.id);if(t){clearInterval(t);ssTimers.delete(r.id)}
  const ts=Date.now();
  for(const p of st.players){
-  run("INSERT INTO scores VALUES(?,?,?,?)",p.id,"path",p.score,ts);
+  run("INSERT INTO scores VALUES(?,?,?,?)",p.id,"strawberry-seasons",p.finalScore||p.happiness||0,ts);
   award(p.id,"first-win");if(st.players.length>1)award(p.id,"social-player");
   if(one("SELECT COUNT(*) n FROM scores WHERE uid=?",p.id).n>=3)award(p.id,"puzzle-fan");
  }
- award(st.winnerId,"path-win");
+ if(st.winnerId)award(st.winnerId,"strawberry-seasons-win");
 }
-function rollKawaiiPath(r,autoRoll=false){
- const st=r.state;if(!st||st.finished)return false;
- const idx=st.turnIdx,p=st.players[idx];if(!p)return false;
- const roll=crypto.randomInt(1,7);
- const from=p.pos,to=Math.min(PATH_TILES.length-1,from+roll);
- p.pos=to;
- const tile=PATH_TILES[to];
- let msg=`${autoRoll?"⏰ ":""}${p.name} rolled ${roll} → ${tile.icon} ${tile.label}`;
- let advance=true;
- if(tile.kind==="finish"){
-  p.score+=tile.val;st.firstFinisher=p.id;
-  msg+=` (+${tile.val} finish bonus!)`;
-  st.lastRoll={by:p.name,roll,from,to,tile:tile.kind};st.lastEvent=msg;st.log=[...st.log,msg].slice(-12);
-  finishPathGame(r);return true;
- }else if(tile.kind==="plus"){
-  p.score+=tile.val;
-  if(tile.item==="apple")p.apples++;
-  if(tile.item==="star")p.stars++;
-  msg+=` (${tile.sub})`;
- }else if(tile.kind==="minus"){
-  p.score=Math.max(0,p.score-tile.val);msg+=` (-${tile.val} pts)`;
- }else if(tile.kind==="extra"){
-  advance=false;msg+=" (Extra roll! 🎲)";
- }else if(tile.kind==="skip"){
-  p.skip++;msg+=" (Skip next turn 💤)";
- }else if(tile.kind==="disco"){
-  for(const pl of st.players)pl.score+=1;msg+=" (Everyone +1 pt 🪩)";
- }else if(tile.kind==="rainbow"){
-  const others=st.players.map((pl,i)=>({pl,i})).filter(x=>x.i!==idx);
-  if(others.length){
-   others.sort((a,b)=>(b.pl.pos-a.pl.pos)||Math.abs(b.pl.pos-p.pos)-Math.abs(a.pl.pos-p.pos));
-   const target=others[0].pl,tmp=p.pos;p.pos=target.pos;target.pos=tmp;
-   msg+=` (Swapped with ${target.name} 🌈)`;
-  }
- }
- st.lastRoll={by:p.name,roll,from,to,tile:tile.kind};
- st.lastEvent=msg;
- st.log=[...st.log,msg].slice(-12);
- if(advance)advancePathTurn(st);else st.turnDeadline=Date.now()+st.turnSec*1000;
- return true;
-}
-function startPathTimer(r){
- const prev=pathTimers.get(r.id);if(prev){clearInterval(prev);pathTimers.delete(r.id)}
+function startSsTimer(r){
+ const prev=ssTimers.get(r.id);if(prev){clearInterval(prev);ssTimers.delete(r.id)}
  if(!r.state||!r.state.turnSec||r.state.finished)return;
- pathTimers.set(r.id,setInterval(()=>{
-  const cur=rooms.get(r.id);if(!cur||!cur.state||cur.state.finished){clearInterval(pathTimers.get(r.id));pathTimers.delete(r.id);return}
-  if(Date.now()>=cur.state.turnDeadline){rollKawaiiPath(cur,true);cast(cur,{t:"game-update",state:cur.state})}
+ ssTimers.set(r.id,setInterval(()=>{
+  const cur=rooms.get(r.id);if(!cur||!cur.state||cur.state.finished){clearInterval(ssTimers.get(r.id));ssTimers.delete(r.id);return}
+  if(Date.now()>=cur.state.turnDeadline){
+   if(cur.state.pendingFork)SS.chooseFork(cur.state,cur.state.pendingFork.options[0].id);
+   else SS.rollDice(cur.state,true);
+   if(cur.state.finished)finishStrawberrySeasons(cur);
+   cast(cur,{t:"game-update",state:cur.state});
+  }
  },1000).unref());
 }
 function buildChessState(ch,meta){
@@ -357,6 +275,7 @@ wss.on("connection",(ws,req)=>{const origin=req.headers.origin;const expectedHos
   if(m.t==="leave")return leave(true);
   if(m.t==="invite"){const u=one("SELECT id FROM users WHERE name=?",clean(m.to,16));if(!u)return ws.send(JSON.stringify({t:"err",text:"User not found"}));push(u.id,{t:"invite",from:me.name,room:r.id,name:r.name});return}
   if(m.t==="ready"){const pl=r.players.get(me.id);if(pl){pl.ready=!!m.v;cast(r,{t:"room",room:pub(r)})}return}
+  if(m.t==="character"){const pl=r.players.get(me.id);if(pl&&SS.RULES.characters.some(c=>c.id===m.character)){pl.character=m.character;cast(r,{t:"room",room:pub(r)})}return}
   if(m.t==="start"){
    if(r.host!==me.id)return ws.send(JSON.stringify({t:"err",text:"Only the host can start the game"}));
    clearRoomExtras(r.id);
@@ -376,13 +295,13 @@ wss.on("connection",(ws,req)=>{const origin=req.headers.origin;const expectedHos
     const ch=new Chess();chessEngines.set(r.id,ch);
     r.state=buildChessState(ch,{t0,whiteId,blackId,whiteName:wPl.name,blackName:bPl.name,lastMove:null,drawOffer:null,clockSec,clocks:{w:clockSec*1000,b:clockSec*1000},lastTick:Date.now(),finished:false,winner:null,reason:null,rematchVotes:[]});
     startChessTimer(r);
-   }else if(r.game==="path"){
-    const entries=[...r.players.entries()].slice(0,4);
-    if(entries.length<2)return ws.send(JSON.stringify({t:"err",text:"Need 2 to 4 players to start Kawaii Path"}));
-    const turnSec=[15,25,45].includes(+m.turnSec)?+m.turnSec:25;
-    const players=entries.map(([id,pl],i)=>({id,name:pl.name,avatar:pl.avatar,color:PATH_COLORS[i],pos:0,score:0,apples:0,stars:0,skip:0}));
-    r.state={t0,tiles:PATH_TILES,players,turnIdx:0,turnSec,turnDeadline:Date.now()+turnSec*1000,lastRoll:null,lastEvent:`${players[0].name} goes first!`,log:[`${players[0].name} goes first!`],finished:false,winner:null,winnerId:null,firstFinisher:null,rematchVotes:[]};
-    startPathTimer(r);
+   }else if(r.game==="strawberry-seasons"){
+    const entries=[...r.players.entries()].slice(0,SS.RULES.maxPlayers);
+    if(entries.length<SS.RULES.minPlayers)return ws.send(JSON.stringify({t:"err",text:"Need 2 to 4 players to start Strawberry Seasons"}));
+    const turnSec=[20,30,45].includes(+m.turnSec)?+m.turnSec:SS.RULES.turnTimerSeconds;
+    const plInput=entries.map(([id,pl])=>({id,name:pl.name,avatar:pl.avatar,character:pl.character}));
+    r.state=SS.createGame(plInput,{turnSec});
+    startSsTimer(r);
    }
    award(me.id,"first-room");cast(r,{t:"start",state:r.state});if(r.pub)broadcastPublicRooms();return;
   }
@@ -434,21 +353,27 @@ wss.on("connection",(ws,req)=>{const origin=req.headers.origin;const expectedHos
     if(accepted){run("INSERT INTO game_events(uid,game,action,ts) VALUES(?,?,?,?)",me.id,r.game,m.action,Date.now());cast(r,{t:"game-update",state:r.state});}
     return;
    }
-   if(r.game==="path"){
+   if(r.game==="strawberry-seasons"){
     const pIdx=st.players.findIndex(pl=>pl.id===me.id);
     if(pIdx<0)return ws.send(JSON.stringify({t:"err",text:"Spectators are read-only"}));
     if(m.action==="roll"){
-     if(st.finished)return ws.send(JSON.stringify({t:"err",text:"Race is already finished"}));
+     if(st.finished)return ws.send(JSON.stringify({t:"err",text:"Game is already finished"}));
      if(pIdx!==st.turnIdx)return ws.send(JSON.stringify({t:"err",text:"Not your turn"}));
-     accepted=rollKawaiiPath(r,false);
+     accepted=SS.rollDice(st,false);
+     if(accepted&&st.finished)finishStrawberrySeasons(r);
+    }else if(m.action==="choose-fork"){
+     if(st.finished)return ws.send(JSON.stringify({t:"err",text:"Game is already finished"}));
+     if(pIdx!==st.turnIdx)return ws.send(JSON.stringify({t:"err",text:"Not your turn"}));
+     accepted=SS.chooseFork(st,String(m.targetId||""));
+     if(accepted&&st.finished)finishStrawberrySeasons(r);
     }else if(m.action==="rematch"&&st.finished){
      st.rematchVotes=st.rematchVotes||[];
      if(!st.rematchVotes.includes(me.id))st.rematchVotes.push(me.id);
      const activeIds=st.players.map(pl=>pl.id).filter(id=>r.players.has(id));
      if(activeIds.length>=2&&activeIds.every(id=>st.rematchVotes.includes(id))){
-      const rot=[...st.players.slice(1),st.players[0]].map((pl,i)=>({...pl,color:PATH_COLORS[i],pos:0,score:0,apples:0,stars:0,skip:0}));
-      r.state={t0:Date.now(),tiles:PATH_TILES,players:rot,turnIdx:0,turnSec:st.turnSec,turnDeadline:Date.now()+st.turnSec*1000,lastRoll:null,lastEvent:`Rematch! ${rot[0].name} goes first!`,log:[`Rematch! ${rot[0].name} goes first!`],finished:false,winner:null,winnerId:null,firstFinisher:null,rematchVotes:[]};
-      startPathTimer(r);
+      const rot=[...st.players.slice(1),st.players[0]].map(pl=>({id:pl.id,name:pl.name,avatar:pl.avatar,character:pl.character}));
+      r.state=SS.createGame(rot,{turnSec:st.turnSec});
+      startSsTimer(r);
      }else if(activeIds.length<2)return ws.send(JSON.stringify({t:"err",text:"Need at least 2 players to start a rematch"}));
      accepted=true;
     }

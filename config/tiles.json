@@ -1,0 +1,22 @@
+{
+  "note": "Tile type names and colors are configurable placeholders mapped to board-map.png pastel fills.",
+  "types": {
+    "friends":   { "label": "Friends",   "color": "pink",      "hex": "#f8cfd6", "summary": "+1 Happiness (Spring: +2)" },
+    "adventure": { "label": "Adventure", "color": "orange",    "hex": "#fabe86", "summary": "+2 Happiness, -1 Strawberry" },
+    "work":      { "label": "Work",      "color": "yellow",    "hex": "#f9eba3", "summary": "+2 Strawberries (Summer: +4)" },
+    "growth":    { "label": "Growth",    "color": "green",     "hex": "#c6deb0", "summary": "+1 Happiness & Study progress" },
+    "chance":    { "label": "Chance",    "color": "lightblue", "hex": "#c2e3ef", "summary": "Draw a season event card" },
+    "rest":      { "label": "Rest",      "color": "white",     "hex": "#fcfdfd", "summary": "+1 Strawberry" },
+    "start":     { "label": "Start",     "color": "white",     "hex": "#fcfdfd", "summary": "Village starting strip" },
+    "finish":    { "label": "Finish",    "color": "white",     "hex": "#fcfdfd", "summary": "Village finish strip" }
+  },
+  "rings": {
+    "start":      { "label": "Start Strip",      "seasonBoost": null },
+    "snowflake":  { "label": "Snowflake Ring",   "seasonBoost": "winter" },
+    "sun":        { "label": "Sun Ring",         "seasonBoost": "summer" },
+    "maple":      { "label": "Maple Leaf Ring",  "seasonBoost": "autumn" },
+    "blossom":    { "label": "Cherry Blossom",   "seasonBoost": "spring" },
+    "strawberry": { "label": "Strawberry Ring",  "seasonBoost": "strawberry" },
+    "finish":     { "label": "Finish Strip",     "seasonBoost": null }
+  }
+}

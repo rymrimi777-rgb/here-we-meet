@@ -10,7 +10,7 @@ let chat=[],gs=null,dmQueue=[],pendingRoomCmd=null,activeDmPeer=null;
 let renderedDmIds=new Set(),renderedChatIds=new Set();
 const GAME_INFO={
  chess:{title:"Chess Room",players:"2 players + spectators",img:"assets/chess/pieces/wK.png",bg:"#ffc4e1",desc:"Real-time 2-player chess with clocks, checkmate, castling, en passant, promotion, draw & rematch."},
- path:{title:"Kawaii Path",players:"2–4 players + spectators",img:"assets/stickers/pompompurin.png",bg:"#fff4d6",desc:"4-zone dice race across Sunny Park, Cozy Cafe, Strawberry House & Bus Stop with apples, stars & turn timers."},
+ "strawberry-seasons":{title:"Strawberry Seasons",players:"2-4 players + spectators",img:"assets/strawberry-seasons/stickers/strawberry.png",bg:"#ffeef4",desc:"Four seasons of village life: collect Strawberries and Happiness across 5 rings, forks, and event cards."},
  jigsaw:{title:"Jigsaw Puzzle",players:"1–8 players co-op",img:"assets/web/games/apple.jpg",desc:"Drag and snap puzzle pieces together on a shared board."},
  coloring:{title:"Coloring Room",players:"1–8 players co-op",img:"assets/web/games/jelly.jpg",desc:"Draw together in real time on kawaii templates and download your creation."},
  memory:{title:"Memory Match",players:"1–8 players",img:"assets/web/games/rocket.jpg",desc:"Flip cards together to find all 8 matching kawaii pairs."},
@@ -243,7 +243,7 @@ async function customize(){const man=await MAN,u=me;
    $("#tm-day").setAttribute("aria-pressed",String(tm==="day"));$("#tm-night").setAttribute("aria-pressed",String(tm==="night"));
    $("#cc").value=tc;
    V().querySelectorAll("#pal .swatch").forEach(b=>b.classList.toggle("sel",b.dataset.preset===tp));
-   if(built)$("#wcag-info").textContent=`WCAG AA ✓ Text ${built.textContrast}:1 · Accent ${built.accentContrast}:1`;
+   if(built)$("#wcag-info").textContent=`WCAG AA Pass - Text ${built.textContrast}:1 · Accent ${built.accentContrast}:1`;
  };
  preview();
  $("#tm-day").onclick=()=>{tm="day";preview()};$("#tm-night").onclick=()=>{tm="night";preview()};
@@ -350,7 +350,7 @@ async function plaza(arg){
 }
 function syncInRoomView(resetChat=false){
  if(!room||!$("#inroom-wrap"))return;
- const pl=$("#pl"),rmHd=$("#rm-hd"),minNeed=(room.game==="chess"||room.game==="path")&&room.players.length<2&&!gs;
+ const pl=$("#pl"),rmHd=$("#rm-hd"),minNeed=(room.game==="chess"||room.game==="strawberry-seasons")&&room.players.length<2&&!gs;
  if(rmHd)rmHd.innerHTML=`${esc(room.name)} · ${esc(GAME_INFO[room.game]?.title||room.game)} · <span class="chip">Code: ${esc(room.id)}</span> <span class="chip">${room.pub?"Public":"Private"}</span>`;
  if(pl)pl.innerHTML=room.players.map(p=>`<span class="card row" style="margin:0"><img class="av" style="width:32px;height:32px" src="${esc(avSrc(p.avatar))}" alt="">${esc(p.name)}${p.id===room.host?" (host)":""}${p.ready?" - ready":""}${p.online===false?" (offline)":""}</span>`).join("");
  const hint=$("#room-wait");if(hint)hint.textContent=minNeed?"Waiting for at least 2 players to join before starting...":"";
@@ -375,7 +375,8 @@ function renderPreStart(man){
  const pick=man?(room.game==="jigsaw"?[...man.jigsaw,...man.games]:room.game==="coloring"?man.coloring:room.game==="difference"?man["spot-difference"]:[]):[];
  if(pick.length&&!pick.includes(preStartImg))preStartImg=pick[0];
  const gInfo=GAME_INFO[room.game]||{title:room.game};
- gm.innerHTML=room.game==="chess"?`<div class="card"><b>Chess Room settings</b><p class="note">2 players play (White &amp; Black), extra members join as spectators.</p><div class="row"><label>Clock <select id="ch-clock"><option value="0">Off</option><option value="300">5 minutes</option><option value="600">10 minutes</option></select></label></div></div>`:room.game==="path"?`<div class="card"><b>Kawaii Path settings</b><p class="note">2–4 players race across Sunny Park, Cozy Cafe, Strawberry House, and Dreamy Bus Stop! Extra guests watch as spectators.</p><div class="row"><label>Turn timer <select id="kp-tsec"><option value="15">15 seconds</option><option value="25" selected>25 seconds</option><option value="45">45 seconds</option></select></label></div></div>`:["memory","crossword","quiz"].includes(room.game)?`<div class="card"><b>${esc(gInfo.title)}</b><p class="note" style="margin:4px 0 0">${esc(gInfo.desc)}</p></div>`:`<div class="card"><b>Pick a picture for ${esc(gInfo.title)}</b>${pick.length?`<div class="thumbs" id="pk">${pick.map(p=>`<img src="${A+p}" data-v="${p}" class="${preStartImg===p?"sel":""}" alt="">`).join("")}</div>`:`<p class="note">Loading pictures...</p>`}${room.game==="jigsaw"?`<div class="row">Pieces <select id="pz"><option value="4,3">12</option><option value="6,4">24</option><option value="8,6">48</option><option value="10,10">100</option></select></div>`:""}</div>`;
+ gm.innerHTML=room.game==="chess"?`<div class="card"><b>Chess Room settings</b><p class="note">2 players play (White &amp; Black), extra members join as spectators.</p><div class="row"><label>Clock <select id="ch-clock"><option value="0">Off</option><option value="300">5 minutes</option><option value="600">10 minutes</option></select></label></div></div>`:room.game==="strawberry-seasons"?`<div class="card"><b>Strawberry Seasons settings</b><p class="note">2-4 players pick a character and race through Spring, Summer, Autumn, and Winter.</p><div class="row"><label>Character <select id="ss-char"><option value="hello-kitty">Hello Kitty</option><option value="my-melody">My Melody</option><option value="keroppi">Keroppi</option><option value="tuxedo-sam">Tuxedo Sam</option></select></label><label>Turn timer <select id="ss-tsec"><option value="20">20s</option><option value="30" selected>30s</option><option value="45">45s</option></select></label></div></div>`:["memory","crossword","quiz"].includes(room.game)?`<div class="card"><b>${esc(gInfo.title)}</b><p class="note" style="margin:4px 0 0">${esc(gInfo.desc)}</p></div>`:`<div class="card"><b>Pick a picture for ${esc(gInfo.title)}</b>${pick.length?`<div class="thumbs" id="pk">${pick.map(p=>`<img src="${A+p}" data-v="${p}" class="${preStartImg===p?"sel":""}" alt="">`).join("")}</div>`:`<p class="note">Loading pictures...</p>`}${room.game==="jigsaw"?`<div class="row">Pieces <select id="pz"><option value="4,3">12</option><option value="6,4">24</option><option value="8,6">48</option><option value="10,10">100</option></select></div>`:""}</div>`;
+ $("#ss-char")?.addEventListener("change",e=>send({t:"character",character:e.target.value}));
  if($("#pk"))$("#pk").onclick=e=>{if(e.target.dataset.v){preStartImg=e.target.dataset.v;[...$("#pk").children].forEach(c=>c.classList.toggle("sel",c===e.target))}};
 }
 function inRoom(){
@@ -405,17 +406,17 @@ function inRoom(){
  $("#ib").onclick=()=>{const to=$("#inv").value.trim();if(!to)return note("Enter a friend's username first",1);if(send({t:"invite",to})){note("Invite sent");$("#inv").value=""}};
  const sc=()=>{const t=$("#ct").value.trim();if(!t)return note("Write a message first",1);if(t.length>200)return note("Message is too long (max 200 characters)",1);if(send({t:"chat",text:t}))$("#ct").value=""};
  $("#cs").onclick=sc;$("#ct").onkeydown=e=>e.key==="Enter"&&sc();
- $("#st").onclick=()=>{if(room.host!==me.id)return note("Only the host can start",1);const [c,r]=($("#pz")?.value||"4,3").split(",").map(Number);const clock=+($("#ch-clock")?.value||0);const turnSec=+($("#kp-tsec")?.value||25);send({t:"start",img:preStartImg,cols:c,rows:r,clock,turnSec})};
+ $("#st").onclick=()=>{if(room.host!==me.id)return note("Only the host can start",1);const [c,r]=($("#pz")?.value||"4,3").split(",").map(Number);const clock=+($("#ch-clock")?.value||0);const turnSec=+($("#ss-tsec")?.value||30);send({t:"start",img:preStartImg,cols:c,rows:r,clock,turnSec})};
  syncInRoomView();
  if(!gs){renderPreStart(null);MAN.then(man=>{if(room&&!gs&&$("#gm"))renderPreStart(man)})}
 }
-function begin(){if(!$("#gm"))return;$("#gm").innerHTML="";$("#gm").dataset.gameStarted=gs?"1":"0";({jigsaw,coloring,memory,difference,crossword,quiz,chess,path}[room.game]||(()=>{$("#gm").textContent="Unknown game"}))()}
+function begin(){if(!$("#gm"))return;$("#gm").innerHTML="";$("#gm").dataset.gameStarted=gs?"1":"0";({"strawberry-seasons":()=>HWMStrawberrySeasons.render({gs,me,room,send,esc}),jigsaw,coloring,memory,difference,crossword,quiz,chess}[room.game]||(()=>{$("#gm").textContent="Unknown game"}))()}
 function jigsaw(){const s=gs;let b=null,els=[];
  onMsg.move=m=>{if(!b||!els[m.i])return;const p=s.pieces[m.i];Object.assign(p,{x:m.x,y:m.y,done:m.done,by:m.by});const W=b.clientWidth,H=b.clientHeight,pw=W/s.cols,ph=H/s.rows;const el=els[m.i];el.style.left=p.x*W-pw/2+"px";el.style.top=p.y*H-ph/2+"px";el.classList.toggle("d",!!p.done);el.title=p.by?"Placed by "+p.by:"";el.style.zIndex=p.done?1:5;$("#pg").textContent=s.pieces.filter(x=>x.done).length+" / "+s.pieces.length+" placed";if(m.win){s.win=true;if($("#jg-win"))$("#jg-win").hidden=false;note("Puzzle complete! Scores saved.")}};
  const im=new Image();im.src=A+s.img;
  const initBoard=()=>{
   const boxW=$("#gm").clientWidth;const W=Math.max(240,Math.min(640,(boxW>24?boxW:600)-8)),H=Math.round(W*im.height/im.width),pw=W/s.cols,ph=H/s.rows;
-  $("#gm").innerHTML=`<div class="row"><b id="tm">0:00</b><span id="pg"></span><img src="${A+esc(s.img)}" alt="Reference" style="height:70px;border:2px solid var(--line)"></div><div class="card" id="jg-win" ${(s.win||s.pieces.every(p=>p.done))?"":"hidden"}><b>🎉 Puzzle complete! Scores saved.</b></div><div id="board" style="width:${W}px;height:${H}px"></div>`;b=$("#board");els=[];
+  $("#gm").innerHTML=`<div class="row"><b id="tm">0:00</b><span id="pg"></span><img src="${A+esc(s.img)}" alt="Reference" style="height:70px;border:2px solid var(--line)"></div><div class="card" id="jg-win" ${(s.win||s.pieces.every(p=>p.done))?"":"hidden"}><b>Puzzle complete! Scores saved.</b></div><div id="board" style="width:${W}px;height:${H}px"></div>`;b=$("#board");els=[];
   const upd=()=>{$("#pg").textContent=s.pieces.filter(p=>p.done).length+" / "+s.pieces.length+" placed"};
   const place=(e,p)=>{e.style.left=p.x*W-pw/2+"px";e.style.top=p.y*H-ph/2+"px";e.classList.toggle("d",!!p.done);e.title=p.by?"Placed by "+p.by:"";e.style.zIndex=p.done?1:5};
   s.pieces.forEach((p,i)=>{const e=document.createElement("div");e.className="pc";e.style.cssText+=`width:${pw}px;height:${ph}px;background:url(${A+s.img}) ${-(i%s.cols)*pw}px ${-Math.floor(i/s.cols)*ph}px/${W}px ${H}px`;place(e,p);b.append(e);els.push(e);
@@ -425,7 +426,7 @@ function jigsaw(){const s=gs;let b=null,els=[];
  };
  im.onload=initBoard;if(im.complete&&im.naturalWidth>0)initBoard();
 }
-function coloring(){const s=gs;$("#gm").innerHTML=`<div class="row"><input type="color" id="cp" value="#f4679f"><input type="range" id="bw" min="2" max="40" value="8"><button type="button" class="sm alt" id="er">Eraser</button><button type="button" class="sm" id="dl">Download</button>${room.host===me.id&&!s.finished?`<button type="button" class="sm" id="col-fin">Finish &amp; Save Score</button>`:""}</div>${s.finished?`<div class="card"><b>🎨 Coloring session finished &amp; scores saved!</b></div>`:""}<div id="board" style="position:relative;width:min(640px,100%)"><img id="bi" src="${A+esc(s.img)}" alt="" style="width:100%"><canvas id="cv" style="position:absolute;inset:0;width:100%;height:100%;mix-blend-mode:multiply"></canvas></div>`;
+function coloring(){const s=gs;$("#gm").innerHTML=`<div class="row"><input type="color" id="cp" value="#f4679f"><input type="range" id="bw" min="2" max="40" value="8"><button type="button" class="sm alt" id="er">Eraser</button><button type="button" class="sm" id="dl">Download</button>${room.host===me.id&&!s.finished?`<button type="button" class="sm" id="col-fin">Finish &amp; Save Score</button>`:""}</div>${s.finished?`<div class="card"><b>Coloring session finished &amp; scores saved!</b></div>`:""}<div id="board" style="position:relative;width:min(640px,100%)"><img id="bi" src="${A+esc(s.img)}" alt="" style="width:100%"><canvas id="cv" style="position:absolute;inset:0;width:100%;height:100%;mix-blend-mode:multiply"></canvas></div>`;
  const bi=$("#bi"),cv=$("#cv");let col="#f4679f",erase=false,cur=null;
  function draw(st){if(!cv.width)return;const c=cv.getContext("2d");c.strokeStyle=st.c;c.lineWidth=st.w;c.lineCap=c.lineJoin="round";c.beginPath();for(let i=0;i<st.p.length;i+=2)i?c.lineTo(st.p[i]*cv.width,st.p[i+1]*cv.height):c.moveTo(st.p[i]*cv.width,st.p[i+1]*cv.height);if(st.p.length===2)c.lineTo(st.p[0]*cv.width+.1,st.p[1]*cv.height);c.stroke()}
  const initCanvas=()=>{if(!bi.naturalWidth)return;cv.width=bi.naturalWidth;cv.height=bi.naturalHeight;s.strokes.forEach(draw)};
@@ -438,20 +439,29 @@ function coloring(){const s=gs;$("#gm").innerHTML=`<div class="row"><input type=
  cv.onpointerup=()=>{if(!cur)return;if(cur.p.length>180)cur.p=cur.p.filter((_,i)=>i%4<2);send({t:"stroke",c:cur.c,w:cur.w,p:cur.p});s.strokes.push(cur);cur=null};
  onMsg.stroke=m=>{s.strokes.push(m.s);draw(m.s);note(m.s.n+" is coloring")};
  $("#dl").onclick=()=>{const o=document.createElement("canvas");o.width=cv.width;o.height=cv.height;const c=o.getContext("2d");c.fillStyle="#fff";c.fillRect(0,0,o.width,o.height);c.drawImage(cv,0,0);c.globalCompositeOperation="multiply";c.drawImage(bi,0,0);const a=document.createElement("a");a.download="hwm-coloring.png";a.href=o.toDataURL();a.click()}}
-const MEM_ICONS=["🍎","🍓","⭐","🌸","🧁","🎀","🪩","🌈"];
-function memory(){const s=gs;$("#gm").innerHTML=`<div class="row"><b>Memory Match</b><span>Matched: ${s.matched.length}/8</span></div>${s.finished?`<div class="card"><b>🎉 Memory complete!</b> ${Object.entries(s.scores).map(x=>esc(x[0])+": "+x[1]+" pts").join(" · ")}</div>`:""}<div class="plaza" id="memory-board" style="grid-template-columns:repeat(4,minmax(48px,1fr))">${s.cards.map((c,i)=>{const up=c.face||s.matched.includes(c.pair);return `<button type="button" data-card="${i}" style="min-height:70px;font-size:24px" ${up||s.finished?"disabled":""} aria-label="${up?MEM_ICONS[c.pair]:"Hidden card "+(i+1)}">${up?MEM_ICONS[c.pair]:"?"}</button>`}).join("")}</div><p>Scores: ${Object.entries(s.scores).map(x=>esc(x[0])+": "+x[1]).join(" · ")||"Find all 8 matching kawaii pairs!"}</p>`;
+const MEM_STICKERS=[
+ {src:"stickers/melody.png",label:"My Melody"},
+ {src:"stickers/keroppi.png",label:"Keroppi"},
+ {src:"stickers/tuxedosam.png",label:"Tuxedosam"},
+ {src:"stickers/kitty-strawberry.png",label:"Kitty Strawberry"},
+ {src:"stickers/pompompurin.png",label:"Pompompurin"},
+ {src:"stickers/chococat.png",label:"Chococat"},
+ {src:"stickers/kuromi.png",label:"Kuromi"},
+ {src:"stickers/cinnamoroll.png",label:"Cinnamoroll"}
+];
+function memory(){const s=gs;$("#gm").innerHTML=`<div class="row"><b>Memory Match</b><span>Matched: ${s.matched.length}/8</span></div>${s.finished?`<div class="card"><b>Memory complete!</b> ${Object.entries(s.scores).map(x=>esc(x[0])+": "+x[1]+" pts").join(" · ")}</div>`:""}<div class="plaza" id="memory-board" style="grid-template-columns:repeat(4,minmax(48px,1fr))">${s.cards.map((c,i)=>{const up=c.face||s.matched.includes(c.pair),ms=MEM_STICKERS[c.pair]||MEM_STICKERS[0];return `<button type="button" data-card="${i}" style="min-height:70px;display:flex;align-items:center;justify-content:center;padding:4px" ${up||s.finished?"disabled":""} aria-label="${up?ms.label:"Hidden card "+(i+1)}">${up?`<img src="${A+esc(ms.src)}" alt="${esc(ms.label)}" style="width:44px;height:44px;object-fit:contain">`:`<span style="font-weight:700;font-size:20px">?</span>`}</button>`}).join("")}</div><p>Scores: ${Object.entries(s.scores).map(x=>esc(x[0])+": "+x[1]).join(" · ")||"Find all 8 matching kawaii pairs!"}</p>`;
  V().querySelectorAll("[data-card]").forEach(b=>b.onclick=()=>send({t:"game-action",action:"flip",index:+b.dataset.card}));}
-function difference(){const s=gs;$("#gm").innerHTML=`<div class="row"><b>Find the Difference</b><span>${s.found.length}/${s.spots.length} found</span></div>${s.finished?`<div class="card"><b>🎉 All 5 differences found!</b> Scores saved.</div>`:""}<p>Compare the two pictures and tap the five changes in the right picture.</p><div id="diff" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;max-width:760px"><div><b>Original</b><img src="${A+esc(s.img)}" style="width:100%;display:block" alt="Original picture"></div><div><b>Find them!</b><div style="position:relative;display:block"><img src="${A+esc(s.diffImg)}" style="width:100%;display:block" alt="Picture with differences">${s.spots.map((p,i)=>`<button type="button" data-spot="${i}" aria-label="Difference ${i+1}" style="position:absolute;left:${p[0]*100}%;top:${p[1]*100}%;width:36px;height:36px;border-radius:50%;transform:translate(-50%,-50%);opacity:${s.found.includes(i)?1:.01};background:#ff5fa5;border:2px solid white;color:#fff;font-weight:700">${s.found.includes(i)?"✓":""}</button>`).join("")}</div></div></div><p>Scores: ${Object.entries(s.scores).map(x=>esc(x[0])+": "+x[1]).join(" · ")||"0"}</p>`;
+function difference(){const s=gs;$("#gm").innerHTML=`<div class="row"><b>Find the Difference</b><span>${s.found.length}/${s.spots.length} found</span></div>${s.finished?`<div class="card"><b>All 5 differences found!</b> Scores saved.</div>`:""}<p>Compare the two pictures and tap the five changes in the right picture.</p><div id="diff" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;max-width:760px"><div><b>Original</b><img src="${A+esc(s.img)}" style="width:100%;display:block" alt="Original picture"></div><div><b>Find them!</b><div style="position:relative;display:block"><img src="${A+esc(s.diffImg)}" style="width:100%;display:block" alt="Picture with differences">${s.spots.map((p,i)=>`<button type="button" data-spot="${i}" aria-label="Difference ${i+1}" style="position:absolute;left:${p[0]*100}%;top:${p[1]*100}%;width:36px;height:36px;border-radius:50%;transform:translate(-50%,-50%);opacity:${s.found.includes(i)?1:.01};background:#ff5fa5;border:2px solid white;color:#fff;font-weight:700">${s.found.includes(i)?"Found":""}</button>`).join("")}</div></div></div><p>Scores: ${Object.entries(s.scores).map(x=>esc(x[0])+": "+x[1]).join(" · ")||"0"}</p>`;
  V().querySelectorAll("[data-spot]").forEach(b=>b.onclick=()=>send({t:"game-action",action:"spot",index:+b.dataset.spot}));}
 function crossword(){const s=gs,words=["CAR","TEA","CAT","ATE"],coords=[[0,0,"a"],[2,0,"a"],[0,0,"d"],[0,1,"d"]],cells=Array.from({length:3},()=>Array(3).fill(""));
  s.solved.forEach(i=>{const [r,c,d]=coords[i];[...words[i]].forEach((ch,n)=>{cells[r+(d==="d"?n:0)][c+(d==="a"?n:0)]=ch})});
- $("#gm").innerHTML=`<b>Crossword Puzzle</b>${s.finished?`<div class="card"><b>🎉 Crossword complete!</b> ${Object.entries(s.scores).map(x=>esc(x[0])+": "+x[1]+" pts").join(" · ")}</div>`:""}<p>Fill the clues and check each word. The shared grid fills as words are solved.</p><table style="border-collapse:collapse;margin:10px auto">${cells.map((row,r)=>`<tr>${row.map((ch,c)=>`<td style="width:42px;height:42px;text-align:center;border:2px solid #8b5573;background:${s.grid[r][c]==="#"?"#6b4960":"#fff"};color:#193045;font-size:20px;font-weight:bold">${s.grid[r][c]==="#"?"":ch||"_"}</td>`).join("")}</tr>`).join("")}</table>${s.answers.map((x,i)=>`<div class="card"><label>${i+1}. ${esc(x.clue)} ${s.solved.includes(i)?"✓":""}<div class="row"><input data-word="${i}" maxlength="${x.length}" ${s.solved.includes(i)?"disabled":""} placeholder="${x.length} letters"><button type="button" data-submit="${i}" ${s.solved.includes(i)?"disabled":""}>Check</button></div></label></div>`).join("")}<p>Score: ${Object.entries(s.scores).map(x=>esc(x[0])+": "+x[1]).join(" · ")||"0"}</p>`;
+ $("#gm").innerHTML=`<b>Crossword Puzzle</b>${s.finished?`<div class="card"><b>Crossword complete!</b> ${Object.entries(s.scores).map(x=>esc(x[0])+": "+x[1]+" pts").join(" · ")}</div>`:""}<p>Fill the clues and check each word. The shared grid fills as words are solved.</p><table style="border-collapse:collapse;margin:10px auto">${cells.map((row,r)=>`<tr>${row.map((ch,c)=>`<td style="width:42px;height:42px;text-align:center;border:2px solid #8b5573;background:${s.grid[r][c]==="#"?"#6b4960":"#fff"};color:#193045;font-size:20px;font-weight:bold">${s.grid[r][c]==="#"?"":ch||"_"}</td>`).join("")}</tr>`).join("")}</table>${s.answers.map((x,i)=>`<div class="card"><label>${i+1}. ${esc(x.clue)} ${s.solved.includes(i)?"[Solved]":""}<div class="row"><input data-word="${i}" maxlength="${x.length}" ${s.solved.includes(i)?"disabled":""} placeholder="${x.length} letters"><button type="button" data-submit="${i}" ${s.solved.includes(i)?"disabled":""}>Check</button></div></label></div>`).join("")}<p>Score: ${Object.entries(s.scores).map(x=>esc(x[0])+": "+x[1]).join(" · ")||"0"}</p>`;
  V().querySelectorAll("[data-submit]").forEach(b=>{const go=()=>send({t:"game-action",action:"word",index:+b.dataset.submit,value:V().querySelector(`[data-word="${b.dataset.submit}"]`).value});b.onclick=go;V().querySelector(`[data-word="${b.dataset.submit}"]`).onkeydown=e=>e.key==="Enter"&&go()});}
-function quiz(){const s=gs,q=s.questions[s.round];if(s.finished||!q){$("#gm").innerHTML=`<div class="card"><h3>🎉 Quiz complete!</h3><p>${Object.entries(s.scores).map(x=>esc(x[0])+": "+x[1]+" points").join(" · ")||"Thanks for playing!"}</p></div>`;return}
+function quiz(){const s=gs,q=s.questions[s.round];if(s.finished||!q){$("#gm").innerHTML=`<div class="card"><h3>Quiz complete!</h3><p>${Object.entries(s.scores).map(x=>esc(x[0])+": "+x[1]+" points").join(" · ")||"Thanks for playing!"}</p></div>`;return}
  const myPick=(s.picks||{})[me.id];
  $("#gm").innerHTML=`<div class="row"><b>Quiz Room · Question ${s.round+1}/${s.questions.length}</b>${myPick!==undefined?`<span class="chip">Answer submitted — waiting for round...</span>`:""}</div><div class="card"><h3>${esc(q.q)}</h3>${q.a.map((x,i)=>`<button type="button" data-answer="${i}" class="${myPick===i?"":"alt"}" ${myPick!==undefined?"disabled":""} style="display:block;width:100%;margin:8px 0">${esc(x)}</button>`).join("")}</div><p>Scores: ${Object.entries(s.scores).map(x=>esc(x[0])+": "+x[1]).join(" · ")||"0"}</p>`;
  V().querySelectorAll("[data-answer]").forEach(b=>b.onclick=()=>{V().querySelectorAll("[data-answer]").forEach(x=>x.disabled=true);send({t:"game-action",action:"answer",answer:+b.dataset.answer})});}
-async function gamingProfile(name){const d=await api("gaming-profile/"+encodeURIComponent(name));V().innerHTML=hd(esc(d.user.name)+" · Gaming Profile")+`<div class="in"><div class="row"><img class="av" src="${esc(avSrc(d.user.avatar))}"><b>${esc(d.user.name)}</b></div><h3>Best scores</h3>${d.scores.map(x=>`<div class="card">${esc(x.game)} · best ${x.best} · played ${x.played}</div>`).join("")||"<p>No games played yet.</p>"}<h3>Achievements</h3><div class="people">${d.allAchievements.map(x=>`<div class="card">${x.earned?"🏅":"🔒"} <b>${esc(x.title)}</b><p>${esc(x.desc)}</p></div>`).join("")}</div><h3>Recently played</h3>${d.recent.map(x=>`<div class="row">${esc(x.game)} · ${x.score} pts · ${ago(x.ts)}</div>`).join("")}</div>`}
+async function gamingProfile(name){const d=await api("gaming-profile/"+encodeURIComponent(name));V().innerHTML=hd(esc(d.user.name)+" · Gaming Profile")+`<div class="in"><div class="row"><img class="av" src="${esc(avSrc(d.user.avatar))}"><b>${esc(d.user.name)}</b></div><h3>Best scores</h3>${d.scores.map(x=>`<div class="card">${esc(x.game)} · best ${x.best} · played ${x.played}</div>`).join("")||"<p>No games played yet.</p>"}<h3>Achievements</h3><div class="people">${d.allAchievements.map(x=>`<div class="card"><span class="chip">${x.earned?"Earned":"Locked"}</span> <b>${esc(x.title)}</b><p>${esc(x.desc)}</p></div>`).join("")}</div><h3>Recently played</h3>${d.recent.map(x=>`<div class="row">${esc(x.game)} · ${x.score} pts · ${ago(x.ts)}</div>`).join("")}</div>`}
 let chessSel=null,chessSkin=localStorage.getItem("hwm_chess_skin")||"pink",chessSet=localStorage.getItem("hwm_chess_set")||"kawaii",chessClockTick=null;
 function parseFenBoard(fen){
  const rows=String(fen||"").split(" ")[0].split("/"),map={};
@@ -492,7 +502,7 @@ function chess(){
   ${s.inCheck&&!s.finished?`<div class="chess-warn" role="alert">Check! ${s.turn==="w"?esc(s.whiteName):esc(s.blackName)}'s King is under attack.</div>`:""}
   ${s.drawOffer&&!s.finished?`<div class="card row" style="justify-content:space-between"><span>${s.drawOffer==="w"?esc(s.whiteName):esc(s.blackName)} offered a draw.</span>${myColor&&s.drawOffer!==myColor?`<span class="row" style="margin:0"><button type="button" class="sm" id="ch-acc">Accept</button><button type="button" class="sm alt" id="ch-dec">Decline</button></span>`:""}</div>`:""}
   <div class="card row" style="justify-content:space-between">
-   <span>⬜ <b>${esc(s.whiteName)}</b> ${s.clockSec>0?`<span class="chip" id="clk-w">${fmtClock(cl.w)}</span>`:""}</span>
+   <span>White: <b>${esc(s.whiteName)}</b> ${s.clockSec>0?`<span class="chip" id="clk-w">${fmtClock(cl.w)}</span>`:""}</span>
    <span class="chess-cap" aria-label="Captured by White">${(s.captured?.b||[]).map(c=>pieceHtml(c,chessSet)).join("")}</span>
   </div>
   <div class="chess-frame" style="background:${skin.frame};border-color:${skin.frameInner}">
@@ -512,7 +522,7 @@ function chess(){
    <div class="chess-files" style="color:${skin.labelColor}"><span></span>${files.map(f=>`<span>${f.toUpperCase()}</span>`).join("")}<span></span></div>
   </div>
   <div class="card row" style="justify-content:space-between">
-   <span>⬛ <b>${esc(s.blackName)}</b> ${s.clockSec>0?`<span class="chip" id="clk-b">${fmtClock(cl.b)}</span>`:""}</span>
+   <span>Black: <b>${esc(s.blackName)}</b> ${s.clockSec>0?`<span class="chip" id="clk-b">${fmtClock(cl.b)}</span>`:""}</span>
    <span class="chess-cap" aria-label="Captured by Black">${(s.captured?.w||[]).map(c=>pieceHtml(c,chessSet)).join("")}</span>
   </div>
   ${myColor?`<div class="row">${!s.finished?`<button type="button" class="sm alt" id="ch-draw" ${s.drawOffer===myColor?"disabled":""}>${s.drawOffer===myColor?"Draw offered":"Offer Draw"}</button><button type="button" class="sm" id="ch-res">Resign</button>`:`<button type="button" id="ch-rematch" ${(s.rematchVotes||[]).includes(myColor)?"disabled":""}>${(s.rematchVotes||[]).includes(myColor)?"Waiting for opponent...":"Rematch (Swap Colours)"}</button>`}</div>`:""}
@@ -581,101 +591,6 @@ function chess(){
   };
  }
 }
-let pathClockTick=null;
-const KP_ZONES={
- park:{name:"Sunny Park",icon:"🌿",bg:"#e2f7e9",border:"#65ba88",ink:"#134e2a",y:14,s:["assets/stickers/keroppi.png","assets/stickers/pochacco.png"]},
- cafe:{name:"Cozy Cafe",icon:"☕",bg:"#fff5d6",border:"#e0ad42",ink:"#593b00",y:128,s:["assets/stickers/pompompurin.png","assets/stickers/cinnamoroll.png"]},
- strawberry:{name:"Strawberry House",icon:"🍓",bg:"#ffe4f0",border:"#e870a6",ink:"#69123a",y:242,s:["assets/stickers/melody.png","assets/stickers/kitty-strawberry.png"]},
- bus:{name:"Dreamy Bus Stop",icon:"🚌",bg:"#e0f2ff",border:"#55a4e0",ink:"#123b63",y:356,s:["assets/stickers/tuxedosam.png","assets/stickers/little-twin-stars.png"]}
-};
-function kpCoords(id){
- const row=Math.floor(id/8),col=id%8,rev=row%2===1;
- const x=rev?584-col*76:52+col*76;
- const y=82+row*114;
- return{x,y};
-}
-function path(){
- const s=gs;if(!s||!s.tiles)return;
- clearInterval(pathClockTick);
- const curP=s.players[s.turnIdx],myIdx=s.players.findIndex(p=>p.id===me.id),isMyTurn=myIdx>=0&&myIdx===s.turnIdx&&!s.finished;
- const secLeft=()=>Math.max(0,Math.ceil(((s.turnDeadline||Date.now())-Date.now())/1000));
- const tileFill=t=>{
-  if(t.kind==="start"||t.kind==="finish")return"#ffe680";
-  if(t.kind==="minus")return"#ffe3ea";
-  if(t.kind==="extra")return"#e0f7ff";
-  if(t.kind==="skip")return"#edf0f7";
-  if(t.kind==="rainbow")return"url(#kpRainbow)";
-  if(t.kind==="disco")return"#fff0c7";
-  return"#ffffff";
- };
- const tileStroke=t=>{
-  if(t.kind==="start"||t.kind==="finish")return"#d49300";
-  if(t.kind==="minus")return"#d6456b";
-  if(t.kind==="extra")return"#1f8ec7";
-  if(t.kind==="skip")return"#7883a0";
-  if(t.kind==="rainbow")return"#d9489b";
-  if(t.kind==="disco")return"#d97706";
-  return KP_ZONES[t.zone].border;
- };
- const zonesSvg=Object.entries(KP_ZONES).map(([,z])=>`
-  <g>
-   <rect x="16" y="${z.y}" width="608" height="110" rx="18" fill="${z.bg}" stroke="${z.border}" stroke-width="2.5"/>
-   <text x="28" y="${z.y+21}" font-size="12" font-weight="700" fill="${z.ink}">${z.icon} ${esc(z.name.toUpperCase())}</text>
-   <image href="${esc(z.s[0])}" x="536" y="${z.y+4}" width="32" height="32"/>
-   <image href="${esc(z.s[1])}" x="576" y="${z.y+4}" width="32" height="32"/>
-  </g>`).join("");
- const tilesSvg=s.tiles.map(t=>{
-  const {x,y}=kpCoords(t.id);
-  return `<g>
-   <rect x="${x-29}" y="${y-25}" width="58" height="50" rx="10" fill="${tileFill(t)}" stroke="${tileStroke(t)}" stroke-width="2"/>
-   <text x="${x-23}" y="${y-13}" font-size="8.5" font-weight="700" fill="#415a77">${t.id}</text>
-   <text x="${x}" y="${y+3}" font-size="16" text-anchor="middle">${t.icon}</text>
-   <text x="${x}" y="${y+19}" font-size="8.2" font-weight="700" text-anchor="middle" fill="#183047">${esc(t.sub)}</text>
-  </g>`;
- }).join("");
- const offsets=[[[0,0]],[[-11,-5],[11,5]],[[-12,-7],[12,-7],[0,10]],[[-12,-8],[12,-8],[-12,10],[12,10]]];
- const tokensHtml=s.players.map((p,idx)=>{
-  const pos=kpCoords(p.pos),same=s.players.filter(q=>q.pos===p.pos),si=same.findIndex(q=>q.id===p.id);
-  const [ox,oy]=(offsets[same.length-1]||offsets[0])[si]||[0,0];
-  return `<div class="kp-tok${idx===s.turnIdx&&!s.finished?" active":""}" style="left:${((pos.x+ox)/640*100).toFixed(2)}%;top:${((pos.y+oy)/484*100).toFixed(2)}%;border:3px solid ${p.color}" title="${esc(p.name)} · ${p.score} pts"><img src="${esc(avSrc(p.avatar))}" alt="${esc(p.name)}"></div>`;
- }).join("");
- const voted=(s.rematchVotes||[]).includes(me.id);
- $("#gm").innerHTML=`<div class="kp-wrap">
-  <div class="kp-hud card">
-   <div><b>${s.finished?`🏆 ${esc(s.winner)} wins Kawaii Path!`:`${esc(curP.name)}'s turn`}</b> <span class="chip">${myIdx>=0?"Player "+(myIdx+1):"Spectator (read-only)"}</span></div>
-   <span class="note">🍎 +2 pts · ⭐ +3 pts · Finish +5 bonus · High score wins</span>
-  </div>
-  <div class="kp-players">
-   ${s.players.map((p,i)=>`<div class="kp-pcard${i===s.turnIdx&&!s.finished?" turn":""}">
-    <img src="${esc(avSrc(p.avatar))}" alt="" style="border-color:${p.color}">
-    <div class="kp-pmeta"><b>${esc(p.name)}</b> ${p.id===s.firstFinisher?"🏁":""}${p.skip>0?" 💤":""}<br><b>${p.score} pts</b> · 🍎 ${p.apples} · ⭐ ${p.stars} · Tile ${p.pos}/31</div>
-   </div>`).join("")}
-  </div>
-  <div class="kp-controls">
-   <div class="row" style="margin:0">
-    ${!s.finished?`<button type="button" class="kp-roll-btn" id="kp-roll" ${isMyTurn?"":"disabled"}>${isMyTurn?"Roll Dice 🎲":"Wait for "+esc(curP.name)}</button>`:`<button type="button" id="kp-rematch" ${myIdx<0||voted?"disabled":""}>${myIdx<0?"Race finished":voted?"Waiting for rematch...":"Play Again (Rotate Turn)"}</button>`}
-    <span class="kp-dice">${s.lastRoll?`🎲 ${esc(s.lastRoll.by)} rolled ${s.lastRoll.roll}`:"🎲 Ready to roll!"}</span>
-   </div>
-   <span class="chip" id="kp-clk">${s.finished?"Finished":"⏰ "+secLeft()+"s"}</span>
-  </div>
-  <div class="kp-board-box" aria-label="Kawaii Path board">
-   <svg viewBox="0 0 640 484" role="img" aria-label="4-zone Kawaii Path race board from Sunny Park to Dreamy Bus Stop">
-    <defs><linearGradient id="kpRainbow" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#ffd6e7"/><stop offset="50%" stop-color="#fff4b8"/><stop offset="100%" stop-color="#d4f0ff"/></linearGradient></defs>
-    ${zonesSvg}
-    <path d="M 52 82 L 584 82 Q 620 82 620 139 Q 620 196 584 196 L 52 196 Q 20 196 20 253 Q 20 310 52 310 L 584 310 Q 620 310 620 367 Q 620 424 584 424 L 52 424" fill="none" stroke="#ffffff" stroke-width="10" stroke-linecap="round"/>
-    <path d="M 52 82 L 584 82 Q 620 82 620 139 Q 620 196 584 196 L 52 196 Q 20 196 20 253 Q 20 310 52 310 L 584 310 Q 620 310 620 367 Q 620 424 584 424 L 52 424" fill="none" stroke="#8ab4d8" stroke-width="3" stroke-dasharray="6 5" stroke-linecap="round"/>
-    ${tilesSvg}
-   </svg>
-   ${tokensHtml}
-  </div>
-  <div class="kp-log" aria-label="Game event log">${(s.log||[]).slice().reverse().map(l=>`<div>${esc(l)}</div>`).join("")}</div>
- </div>`;
- $("#kp-roll")?.addEventListener("click",()=>send({t:"game-action",action:"roll"}));
- $("#kp-rematch")?.addEventListener("click",()=>send({t:"game-action",action:"rematch"}));
- if(!s.finished){
-  pathClockTick=setInterval(()=>{if(!$("#kp-clk")){clearInterval(pathClockTick);return}$("#kp-clk").textContent="⏰ "+secLeft()+"s"},250);
- }
-}
-async function achievements(){const list=await api("achievements");V().innerHTML=hd("Achievement Shelf")+`<div class="in"><p>Collect badges as you explore Here We Meet!</p><div class="people">${list.map(x=>`<div class="card">${x.earned?"🏅":"🔒"}<b>${esc(x.title)}</b><p>${esc(x.desc)}</p><span class="chip">${x.earned?"Unlocked":"Not yet"}</span></div>`).join("")}</div></div>`}
+async function achievements(){const list=await api("achievements");V().innerHTML=hd("Achievement Shelf")+`<div class="in"><p>Collect badges as you explore Here We Meet!</p><div class="people">${list.map(x=>`<div class="card"><span class="chip">${x.earned?"Unlocked":"Locked"}</span> <b>${esc(x.title)}</b><p>${esc(x.desc)}</p></div>`).join("")}</div></div>`}
 
 who().then(()=>reroute());

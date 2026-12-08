@@ -79,27 +79,28 @@ test("Game Plaza room lifecycle, privacy, real-time broadcasts, and all 8 playab
   t.after(() => srv.stop());
   await srv.ready();
 
-  // Verify all static assets referenced by Home, Kawaii Path, and Game Plaza respond 200 OK
+  // Verify all static assets referenced by Home, Strawberry Seasons, and Game Plaza respond 200 OK
   const html = fs.readFileSync(path.join(root, "public", "index.html"), "utf8");
-  for (const game of ["jigsaw", "crossword", "coloring", "memory", "difference", "quiz", "chess", "path"]) {
+  for (const game of ["jigsaw", "crossword", "coloring", "memory", "difference", "quiz", "chess", "strawberry-seasons"]) {
     assert(html.includes(`#game-plaza/${game}`), `Missing Game Plaza route link for ${game}`);
   }
   assert(html.includes('rawKey==="user"'), "index.html router must handle #user/<name> profiles");
 
   for (const asset of [
     "/assets/chess/pieces/wK.png",
-    "/assets/stickers/pompompurin.png",
-    "/assets/stickers/keroppi.png",
-    "/assets/stickers/pochacco.png",
-    "/assets/stickers/cinnamoroll.png",
-    "/assets/stickers/melody.png",
-    "/assets/stickers/kitty-strawberry.png",
-    "/assets/stickers/tuxedosam.png",
-    "/assets/stickers/little-twin-stars.png",
+    "/assets/strawberry-seasons/map/board-map.png",
+    "/assets/strawberry-seasons/board.json",
+    "/assets/strawberry-seasons/cards/slots.json",
+    "/assets/strawberry-seasons/cards/card-spring.webp",
+    "/assets/strawberry-seasons/cards/card-back.webp",
+    "/assets/strawberry-seasons/characters/hello-kitty.png",
+    "/assets/strawberry-seasons/stickers/strawberry.png",
+    "/assets/strawberry-seasons/stickers/arrow-pink.png",
     "/assets/web/spot-difference/camera.jpg",
     "/assets/web/spot-difference/camera-changed.png",
     "/theme.js",
     "/chess-pieces.config.js",
+    "/strawberry-seasons.js",
     "/app.js",
   ]) {
     const r = await fetch(`http://127.0.0.1:${srv.port}${asset}`);

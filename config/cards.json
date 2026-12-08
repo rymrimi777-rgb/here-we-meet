@@ -1,0 +1,72 @@
+{
+  "decks": {
+    "spring": [
+      { "id": "sp1",  "deck": "spring", "title": "Picnic Invitation",     "text": "Your neighbor brought extra jam sandwiches for everyone.",             "badge": "+2 H",   "effect": { "happiness": 2 } },
+      { "id": "sp2",  "deck": "spring", "title": "Borrowed Umbrella",     "text": "A sudden drizzle turned into a nice chat under the awning.",         "badge": "+1 H",   "effect": { "happiness": 1 } },
+      { "id": "sp3",  "deck": "spring", "title": "Library Card",          "text": "You found the exact study book before anyone else did.",            "badge": "+1 St",  "effect": { "study": 1, "happiness": 1 } },
+      { "id": "sp4",  "deck": "spring", "title": "Morning Jog",           "text": "Fresh air and zero snooze buttons today. Feel unstoppable.",          "badge": "+1 Roll","effect": { "extraRoll": true } },
+      { "id": "sp5",  "deck": "spring", "title": "Flower Market",         "text": "You picked up bright tulips for your kitchen windowsill.",           "badge": "+2 S",   "effect": { "strawberries": 2 } },
+      { "id": "sp6",  "deck": "spring", "title": "Lost Notebook",         "text": "Left your notes at the cafe, spent a Strawberry on tea.",            "badge": "-1 S",   "effect": { "strawberries": -1 } },
+      { "id": "sp7",  "deck": "spring", "title": "Study Group",           "text": "Snacks helped more than flashcards, honestly.",                       "badge": "+2 St",  "effect": { "study": 2 } },
+      { "id": "sp8",  "deck": "spring", "title": "Bake Sale",             "text": "Your scones sold out in twenty minutes flat.",                       "badge": "+3 S",   "effect": { "strawberries": 3 } },
+      { "id": "sp9",  "deck": "spring", "title": "Sunny Bench",           "text": "Ten quiet minutes watching clouds drift over the village.",          "badge": "+2 H",   "effect": { "happiness": 2 } },
+      { "id": "sp10", "deck": "spring", "title": "Garden Shortcut",       "text": "A friendly cat showed you a faster path through the hedge.",         "badge": "+2 Mv",  "effect": { "move": 2 } },
+      { "id": "sp11", "deck": "spring", "title": "Pollen Sneeze",         "text": "Bought a jumbo box of tissues at the corner shop.",                  "badge": "-1 S",   "effect": { "strawberries": -1, "happiness": 1 } },
+      { "id": "sp12", "deck": "spring", "title": "Spring Choir",          "text": "You sang slightly off-key, yet everyone cheered anyway.",            "badge": "+2 H",   "effect": { "happiness": 2 } }
+    ],
+    "summer": [
+      { "id": "su1",  "deck": "summer", "title": "Lemonade Stand",        "text": "Sold ice-cold drinks to every hiker passing through.",              "badge": "+3 S",   "effect": { "strawberries": 3 } },
+      { "id": "su2",  "deck": "summer", "title": "Beach Postcard",        "text": "Sent a postcard home with sand still inside the envelope.",          "badge": "+2 H",   "effect": { "happiness": 2 } },
+      { "id": "su3",  "deck": "summer", "title": "Overtime Shift",        "text": "Extra hours at the bakery paid off nicely this week.",               "badge": "+4 S",   "effect": { "strawberries": 4 } },
+      { "id": "su4",  "deck": "summer", "title": "Sunburned Nose",        "text": "Forgot sunscreen again. Treated yourself to aloe gel.",              "badge": "-1 S",   "effect": { "strawberries": -1 } },
+      { "id": "su5",  "deck": "summer", "title": "Scooter Ride",          "text": "Breezy coastal road gave you an extra burst of speed.",              "badge": "+2 Mv",  "effect": { "move": 2 } },
+      { "id": "su6",  "deck": "summer", "title": "Firefly Evening",       "text": "Stayed out late watching lanterns reflect on the pond.",             "badge": "+3 H",   "effect": { "happiness": 3 } },
+      { "id": "su7",  "deck": "summer", "title": "Ice Cream Melt",        "text": "Dropped a scoop, got a sympathetic free refill.",                    "badge": "+1 H",   "effect": { "happiness": 1 } },
+      { "id": "su8",  "deck": "summer", "title": "Train Ticket",          "text": "Caught the express train right as the doors chimed.",                "badge": "+1 Roll","effect": { "extraRoll": true } },
+      { "id": "su9",  "deck": "summer", "title": "Summer Fair",           "text": "Won a plushie at the ring toss on your very first try.",            "badge": "+2 H",   "effect": { "happiness": 2 } },
+      { "id": "su10", "deck": "summer", "title": "Fruit Delivery",        "text": "Helped carry crates of berries up the hill for tip money.",          "badge": "+2 S",   "effect": { "strawberries": 2 } },
+      { "id": "su11", "deck": "summer", "title": "Hammock Nap",           "text": "Woke up refreshed and oddly motivated to keep moving.",              "badge": "+1 H",   "effect": { "happiness": 1, "strawberries": 1 } },
+      { "id": "su12", "deck": "summer", "title": "Souvenir Shop",         "text": "Could not resist a tiny keychain shaped like a melon.",              "badge": "-2 S",   "effect": { "strawberries": -2, "happiness": 2 } }
+    ],
+    "autumn": [
+      { "id": "au1",  "deck": "autumn", "title": "Cozy Sweater",          "text": "Found a chunky knit sweater on sale at the thrift stall.",           "badge": "+2 H",   "effect": { "happiness": 2 } },
+      { "id": "au2",  "deck": "autumn", "title": "Harvest Bonus",         "text": "Your autumn garden produced an impressive basket.",                  "badge": "+3 S",   "effect": { "strawberries": 3 } },
+      { "id": "au3",  "deck": "autumn", "title": "House Inspection",      "text": "Checked the roof, pipes, and cookie jar placement.",                 "badge": "+1 St",  "effect": { "study": 1, "happiness": 1 } },
+      { "id": "au4",  "deck": "autumn", "title": "Maple Leaf Pile",       "text": "Jumped right in. Zero regrets, three twigs in hair.",                "badge": "+2 H",   "effect": { "happiness": 2 } },
+      { "id": "au5",  "deck": "autumn", "title": "Pumpkin Soup",          "text": "Shared a warm pot with friends on a crisp evening.",                 "badge": "+1 H",   "effect": { "happiness": 1, "strawberries": 1 } },
+      { "id": "au6",  "deck": "autumn", "title": "Windy Gust",            "text": "The autumn breeze pushed you two steps down the lane.",              "badge": "+2 Mv",  "effect": { "move": 2 } },
+      { "id": "au7",  "deck": "autumn", "title": "Tea Kettle",            "text": "Replaced a whistling kettle with a polite pastel one.",              "badge": "-1 S",   "effect": { "strawberries": -1, "happiness": 2 } },
+      { "id": "au8",  "deck": "autumn", "title": "Craft Market",          "text": "Sold handmade bookmarks to fellow village readers.",                 "badge": "+3 S",   "effect": { "strawberries": 3 } },
+      { "id": "au9",  "deck": "autumn", "title": "Lantern Walk",          "text": "Followed warm paper lanterns along the maple bridge.",               "badge": "+1 Roll","effect": { "extraRoll": true } },
+      { "id": "au10", "deck": "autumn", "title": "Rainy Commute",         "text": "Stepped in a sneaky puddle near the bus shelter.",                   "badge": "-1 S",   "effect": { "strawberries": -1 } },
+      { "id": "au11", "deck": "autumn", "title": "Acorn Savings",         "text": "Found forgotten coins inside last year's coat pocket.",              "badge": "+2 S",   "effect": { "strawberries": 2 } },
+      { "id": "au12", "deck": "autumn", "title": "Pie Contest",           "text": "Placed second, mostly because you ate the sample slice.",            "badge": "+2 H",   "effect": { "happiness": 2 } }
+    ],
+    "winter": [
+      { "id": "wi1",  "deck": "winter", "title": "Hot Cocoa Mug",         "text": "Extra marshmallows restored your winter spirit.",                    "badge": "+2 H",   "effect": { "happiness": 2 } },
+      { "id": "wi2",  "deck": "winter", "title": "Snowman Contest",       "text": "Your snowman wore a very serious tiny scarf.",                       "badge": "+3 H",   "effect": { "happiness": 3 } },
+      { "id": "wi3",  "deck": "winter", "title": "Gift Exchange",         "text": "Received fuzzy socks and three boxes of shortbread.",                "badge": "+2 S",   "effect": { "strawberries": 2, "happiness": 1 } },
+      { "id": "wi4",  "deck": "winter", "title": "Icy Sidewalk",          "text": "Slipped gracefully into a snowbank without spilling tea.",           "badge": "+1 H",   "effect": { "happiness": 1 } },
+      { "id": "wi5",  "deck": "winter", "title": "Year-End Bonus",        "text": "The village shop thanked you for a steady year.",                    "badge": "+3 S",   "effect": { "strawberries": 3 } },
+      { "id": "wi6",  "deck": "winter", "title": "Warm Fireplace",        "text": "Toasted chestnuts and swapped stories until midnight.",              "badge": "+2 H",   "effect": { "happiness": 2 } },
+      { "id": "wi7",  "deck": "winter", "title": "Sled Shortcut",         "text": "Glided smoothly down the snowy lane ahead of schedule.",             "badge": "+2 Mv",  "effect": { "move": 2 } },
+      { "id": "wi8",  "deck": "winter", "title": "Holiday Rush",          "text": "Bought last-minute ribbon and wrapping paper.",                      "badge": "-1 S",   "effect": { "strawberries": -1 } },
+      { "id": "wi9",  "deck": "winter", "title": "Bell Choir",            "text": "Hit every chime right on cue at the town square.",                   "badge": "+2 H",   "effect": { "happiness": 2 } },
+      { "id": "wi10", "deck": "winter", "title": "Mitten Match",          "text": "Found the missing left mitten under the sofa cushion.",              "badge": "+1 Roll","effect": { "extraRoll": true } },
+      { "id": "wi11", "deck": "winter", "title": "Soup Kitchen",          "text": "Volunteered ladling warm stew for neighbors.",                       "badge": "+3 H",   "effect": { "happiness": 3 } },
+      { "id": "wi12", "deck": "winter", "title": "New Year Wish",         "text": "Wrote down three big dreams for the coming spring.",                 "badge": "+2 H",   "effect": { "happiness": 2 } }
+    ],
+    "strawberry": [
+      { "id": "sb1",  "deck": "strawberry", "title": "Berry Crown",       "text": "Crowned honorary berry baker at the village festival.",              "badge": "+3 H",   "effect": { "happiness": 3 } },
+      { "id": "sb2",  "deck": "strawberry", "title": "Sweet Harvest",     "text": "Picked a basket of ripe strawberries before noon.",                  "badge": "+4 S",   "effect": { "strawberries": 4 } },
+      { "id": "sb3",  "deck": "strawberry", "title": "Jam Jar Label",     "text": "Designed cute labels for every jar in your pantry.",                 "badge": "+2 H",   "effect": { "happiness": 2, "strawberries": 1 } },
+      { "id": "sb4",  "deck": "strawberry", "title": "Tea Party Host",    "text": "Invited the whole neighborhood for strawberry shortcake.",           "badge": "+3 H",   "effect": { "happiness": 3 } },
+      { "id": "sb5",  "deck": "strawberry", "title": "Golden Berry",      "text": "Spotted a rare heart-shaped berry on the sunny vine.",               "badge": "+3 S",   "effect": { "strawberries": 3, "happiness": 1 } },
+      { "id": "sb6",  "deck": "strawberry", "title": "Recipe Book",       "text": "Mastered three new dessert recipes in one afternoon.",               "badge": "+2 St",  "effect": { "study": 2, "happiness": 1 } },
+      { "id": "sb7",  "deck": "strawberry", "title": "Ribbon Express",    "text": "Caught a breezy ride straight toward the finish lane.",              "badge": "+2 Mv",  "effect": { "move": 2 } },
+      { "id": "sb8",  "deck": "strawberry", "title": "Picnic Basket",     "text": "Shared fresh berries and sandwiches by the fountain.",               "badge": "+2 H",   "effect": { "happiness": 2 } },
+      { "id": "sb9",  "deck": "strawberry", "title": "Market Stall",      "text": "Your strawberry tarts drew a cheerful line down the block.",         "badge": "+3 S",   "effect": { "strawberries": 3 } },
+      { "id": "sb10", "deck": "strawberry", "title": "Finish Sprint",     "text": "One extra burst of energy near the end of the path.",                "badge": "+1 Roll","effect": { "extraRoll": true, "happiness": 1 } }
+    ]
+  }
+}
