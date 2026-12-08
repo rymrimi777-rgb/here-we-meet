@@ -37,6 +37,7 @@ app.set("trust proxy",1);
 app.disable("x-powered-by");
 app.use((req,res,next)=>{res.setHeader("X-Content-Type-Options","nosniff");res.setHeader("Referrer-Policy","strict-origin-when-cross-origin");res.setHeader("X-Frame-Options","SAMEORIGIN");res.setHeader("Permissions-Policy","camera=(), microphone=(), geolocation=()");if(req.path.startsWith("/api/"))res.setHeader("Cache-Control","no-store");next()});
 app.use(express.json({limit:"100kb"}));
+app.use("/vendor/three",express.static(path.join(__dirname,"node_modules","three"),{maxAge:"7d"}));
 app.get("/health",(_req,res)=>res.json({ok:true,service:"here-we-meet"}));
 const indexHtmlPath=path.join(__dirname,"public","index.html");
 app.get(["/","/index.html"],(req,res)=>{
@@ -252,7 +253,9 @@ function startChessTimer(r){
  },1000).unref());
 }
 const code=()=>crypto.randomBytes(3).toString("hex").toUpperCase();
-const pub=r=>({id:r.id,name:r.name,game:r.game,pub:r.pub,host:r.host,started:!!r.state,players:[...r.players].map(([id,p])=>({id,...p,online:hasRoomSocket(r.id,id)}))});
+const hashRoomPass=pw=>{const s=String(pw||"");if(!s)return null;const salt=crypto.randomBytes(8).toString("hex");return salt+":"+crypto.scryptSync(s,salt,32).toString("hex")};
+const verifyRoomPass=(pw,stored)=>{if(!stored)return true;const [salt,hex]=String(stored).split(":");if(!salt||!hex)return false;const derived=crypto.scryptSync(String(pw||""),salt,32);const expected=Buffer.from(hex,"hex");return derived.length===expected.length&&crypto.timingSafeEqual(derived,expected)};
+const pub=r=>({id:r.id,name:r.name,game:r.game,pub:r.pub,hasPassword:!!r.passHash,host:r.host,started:!!r.state,players:[...r.players].map(([id,p])=>({id,...p,online:hasRoomSocket(r.id,id)}))});
 const cast=(r,o,but)=>{for(const id of r.players.keys())if(id!==but)push(id,o)};
 const publicRooms=()=>[...rooms.values()].filter(r=>r.pub).map(pub);
 function broadcastPublicRooms(){const payload=JSON.stringify({t:"rooms-update",rooms:publicRooms()});for(const set of online.values())for(const w of set)if(w.readyState===1)w.send(payload)}
@@ -266,8 +269,8 @@ wss.on("connection",(ws,req)=>{const origin=req.headers.origin;const expectedHos
   if(!m||typeof m!=="object")return;
   if(m.t==="dm"){const cid=typeof m.cid==="string"?m.cid.slice(0,32):undefined;const v=validateMsg(m.text,500,"Message");if(v.err)return ws.send(JSON.stringify({t:"err",text:v.err,cid}));const u=one("SELECT id,name FROM users WHERE name=?",clean(m.to,16));if(!u)return ws.send(JSON.stringify({t:"err",text:"User not found",cid}));if(u.id===me.id)return ws.send(JSON.stringify({t:"err",text:"Cannot message yourself",cid}));if(one("SELECT 1 FROM blocks WHERE (a=? AND b=?) OR (a=? AND b=?)",u.id,me.id,me.id,u.id))return ws.send(JSON.stringify({t:"err",text:"Cannot send message to this user",cid}));const av=one("SELECT avatar FROM users WHERE id=?",me.id)?.avatar||me.avatar;const ts=Date.now();const info=run("INSERT INTO msgs(a,b,text,ts) VALUES(?,?,?,?)",me.id,u.id,v.text,ts);const msgId=Number(info.lastInsertRowid);push(u.id,{t:"dm",id:msgId,from:me.name,to:u.name,peer:me.name,avatar:av,text:v.text,ts});push(me.id,{t:"dm",id:msgId,from:u.name,to:u.name,peer:u.name,mine:1,avatar:av,text:v.text,ts,cid});return}
   if(m.t==="dm-read"){const u=one("SELECT id FROM users WHERE name=?",clean(m.peer,16));if(u)run("UPDATE msgs SET read=1 WHERE a=? AND b=?",u.id,me.id);return}
-  if(m.t==="create"){if(!GAMES[m.game])return ws.send(JSON.stringify({t:"err",text:"Unknown game"}));leave(true);const r={id:code(),name:clean(m.name,24)||me.name+"'s room",game:m.game,pub:!!m.pub,host:me.id,players:new Map(),chat:[],state:null};rooms.set(r.id,r);award(me.id,"first-room");m={t:"join",id:r.id}}
-  if(m.t==="join"){const rid=String(m.id||"").trim().toUpperCase();const r=rooms.get(rid);if(!r)return ws.send(JSON.stringify({t:"err",code:"NO_ROOM",text:"Room not found"}));if(r.players.size>=8&&!r.players.has(me.id))return ws.send(JSON.stringify({t:"err",text:"Room is full"}));
+  if(m.t==="create"){if(!GAMES[m.game])return ws.send(JSON.stringify({t:"err",text:"Unknown game"}));leave(true);const isPub=!!m.pub;const passHash=!isPub&&typeof m.password==="string"&&m.password.trim()?hashRoomPass(m.password.trim().slice(0,64)):null;const r={id:code(),name:clean(m.name,24)||me.name+"'s room",game:m.game,pub:isPub,passHash,host:me.id,players:new Map(),chat:[],state:null};rooms.set(r.id,r);award(me.id,"first-room");m={t:"join",id:r.id,password:m.password}}
+  if(m.t==="join"){const rid=String(m.id||"").trim().toUpperCase();const r=rooms.get(rid);if(!r)return ws.send(JSON.stringify({t:"err",code:"NO_ROOM",text:"Room not found"}));if(r.players.size>=8&&!r.players.has(me.id))return ws.send(JSON.stringify({t:"err",text:"Room is full"}));if(r.passHash&&!r.players.has(me.id)){if(!m.password)return ws.send(JSON.stringify({t:"err",code:"NEED_PASSWORD",roomId:r.id,text:"This private room requires a password"}));if(!verifyRoomPass(String(m.password).trim(),r.passHash))return ws.send(JSON.stringify({t:"err",code:"BAD_PASSWORD",roomId:r.id,text:"Incorrect room password"}));}
    if(ws.room&&ws.room!==r.id)leave(true);clearLeaveTimer(r.id,me.id);const prev=r.players.get(me.id);const av=one("SELECT avatar FROM users WHERE id=?",me.id)?.avatar||me.avatar;r.players.set(me.id,{name:me.name,avatar:av,ready:prev?prev.ready:false});ws.room=r.id;cast(r,{t:"room",room:pub(r)});ws.send(JSON.stringify({t:"joined",room:pub(r),chat:r.chat,state:r.state}));if(r.pub)broadcastPublicRooms();return}
   const r=rooms.get(ws.room);
   if(m.t==="chat"){if(!r)return ws.send(JSON.stringify({t:"err",code:"NO_ROOM",text:"Not connected to this room — rejoining..."}));const v=validateMsg(m.text,200,"Message");if(v.err)return ws.send(JSON.stringify({t:"err",text:v.err}));const av=one("SELECT avatar FROM users WHERE id=?",me.id)?.avatar||me.avatar;const c={id:crypto.randomBytes(6).toString("hex"),name:me.name,avatar:av,text:v.text,ts:Date.now()};r.chat.push(c);r.chat=r.chat.slice(-50);return cast(r,{t:"chat",...c})}
@@ -275,7 +278,7 @@ wss.on("connection",(ws,req)=>{const origin=req.headers.origin;const expectedHos
   if(m.t==="leave")return leave(true);
   if(m.t==="invite"){const u=one("SELECT id FROM users WHERE name=?",clean(m.to,16));if(!u)return ws.send(JSON.stringify({t:"err",text:"User not found"}));push(u.id,{t:"invite",from:me.name,room:r.id,name:r.name});return}
   if(m.t==="ready"){const pl=r.players.get(me.id);if(pl){pl.ready=!!m.v;cast(r,{t:"room",room:pub(r)})}return}
-  if(m.t==="character"){const pl=r.players.get(me.id);if(pl&&SS.RULES.characters.some(c=>c.id===m.character)){pl.character=m.character;cast(r,{t:"room",room:pub(r)})}return}
+  if(m.t==="character"){const pl=r.players.get(me.id);if(pl&&SS.RULES.characters.some(c=>c.id===m.character)){const taken=[...r.players.entries()].some(([id,p])=>id!==me.id&&p.character===m.character);if(taken)return ws.send(JSON.stringify({t:"err",text:"That character is already taken by another player"}));pl.character=m.character;cast(r,{t:"room",room:pub(r)})}return}
   if(m.t==="start"){
    if(r.host!==me.id)return ws.send(JSON.stringify({t:"err",text:"Only the host can start the game"}));
    clearRoomExtras(r.id);

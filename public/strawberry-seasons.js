@@ -122,7 +122,7 @@
               ? gs.pendingFork.options.map((opt, idx) => `<button type="button" class="ss-roll-btn" data-fork="${esc(opt.id)}">Go to ${esc(opt.ring)} (${esc(opt.type)})</button>`).join("")
               : `<button type="button" class="ss-roll-btn" id="ss-roll" ${isMyTurn && !gs.pendingFork ? "" : "disabled"}>${isMyTurn ? (gs.pendingFork ? "Choose a branch" : "Roll Die") : "Wait for " + esc(curP.name)}</button>`)
             : `<button type="button" id="ss-rematch" ${myIdx < 0 || voted ? "disabled" : ""}>${myIdx < 0 ? "Spectating" : voted ? "Waiting for rematch..." : "Play Again"}</button>`}
-          <span class="ss-dice">${dieSvg(gs.lastRoll?.roll)}<span>${gs.lastRoll ? `${esc(gs.lastRoll.by)} rolled ${gs.lastRoll.roll}` : "Ready to roll"}</span></span>
+          <span class="ss-dice"><span id="ss-3d-dice" style="width:72px;height:72px;display:inline-flex;align-items:center;justify-content:center">${dieSvg(gs.lastRoll?.roll)}</span><span>${gs.lastRoll ? `${esc(gs.lastRoll.by)} rolled ${gs.lastRoll.roll}` : "Ready to roll"}</span></span>
         </div>
         <span class="chip" id="ss-clk">${gs.finished ? "Finished" : "Turn timer: " + secLeft() + "s"}</span>
       </div>
@@ -154,6 +154,17 @@
     });
 
     // Step-by-step path animation along lastMovePath
+    if (window.HWM3DDice && document.getElementById("ss-3d-dice")) {
+      const diceBox = document.getElementById("ss-3d-dice");
+      if (!window.__ssDiceCtrl || window.__ssDiceEl !== diceBox) {
+        if (window.__ssDiceCtrl) window.__ssDiceCtrl.dispose();
+        window.__ssDiceEl = diceBox;
+        window.__ssDiceCtrl = window.HWM3DDice.mount3DDice(diceBox);
+      }
+      if (gs.lastRoll?.roll && animKey !== lastAnimKey) {
+        window.__ssDiceCtrl.rollTo(gs.lastRoll.roll);
+      }
+    }
     const animKey = `${gs.lastRoll?.ts || 0}:${(gs.lastMovePath || []).join(",")}`;
     if (gs.lastMovePath && gs.lastMovePath.length > 1 && animKey !== lastAnimKey && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       lastAnimKey = animKey;

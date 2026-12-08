@@ -55,6 +55,10 @@ function connect(){if(!me){setWsStatus("offline");return}if(ws&&(ws.readyState==
   if(m.t==="err"){
    note(m.text,1);
    if(m.cid){const qEl=$(`#mb [data-cid="${m.cid}"]`);if(qEl){const chip=qEl.querySelector(".chip");if(chip){chip.textContent="failed";chip.style.background="#ffe0e9";chip.style.color="#8c1133"}}}
+   if((m.code==="NEED_PASSWORD"||m.code==="BAD_PASSWORD")&&m.roomId){
+    const pw=window.prompt(m.text+" ("+m.roomId+"):");
+    if(pw!==null&&pw!=="")send({t:"join",id:m.roomId,password:pw});
+   }
    if(m.code==="NO_ROOM"&&room&&room.id){
     if(m.text==="Room not found"){room=null;gs=null;chat=[];renderFriendsPanel();if(activeView==="game-plaza")plaza(selectedGame)}
     else if(ws&&ws.readyState===1)ws.send(JSON.stringify({t:"join",id:room.id}));
@@ -331,9 +335,10 @@ async function plaza(arg){
  </div>`;
  const renderLaunch=()=>{
   const g=GAME_INFO[selectedGame]||GAME_INFO.chess;
-  $("#launch-box").innerHTML=`<div class="row" style="margin:0 0 6px;justify-content:space-between"><b>Host ${esc(g.title)}</b><span class="chip">${esc(g.players)}</span></div><p class="note" style="margin:0 0 8px">${esc(g.desc)}</p><div class="row"><input id="rn" maxlength="24" placeholder="${esc(me.name+"'s "+g.title)}" style="flex:1"><label><input type="checkbox" id="rp" checked> Public room</label><button type="button" id="rc">Create ${esc(g.title)}</button></div>`;
-  const goCreate=()=>send({t:"create",name:$("#rn").value,game:selectedGame,pub:$("#rp").checked});
-  $("#rc").onclick=goCreate;$("#rn").onkeydown=e=>e.key==="Enter"&&goCreate();
+  $("#launch-box").innerHTML=`<div class="row" style="margin:0 0 6px;justify-content:space-between"><b>Host ${esc(g.title)}</b><span class="chip">${esc(g.players)}</span></div><p class="note" style="margin:0 0 8px">${esc(g.desc)}</p><div class="row"><input id="rn" maxlength="24" placeholder="${esc(me.name+"'s "+g.title)}" style="flex:1"><label><input type="checkbox" id="rp" checked> Public room</label><input id="rpw" type="password" maxlength="64" placeholder="Optional room password" style="display:none;width:180px"><button type="button" id="rc">Create ${esc(g.title)}</button></div>`;
+  $("#rp").onchange=()=>{$("#rpw").style.display=$("#rp").checked?"none":"inline-block"};
+  const goCreate=()=>send({t:"create",name:$("#rn").value,game:selectedGame,pub:$("#rp").checked,password:$("#rp").checked?"":$("#rpw").value});
+  $("#rc").onclick=goCreate;$("#rn").onkeydown=e=>e.key==="Enter"&&goCreate();$("#rpw").onkeydown=e=>e.key==="Enter"&&goCreate();
  };
  renderLaunch();renderPublicRooms();loadPublicRooms();
  $("#cat-grid").onclick=e=>{
@@ -375,8 +380,13 @@ function renderPreStart(man){
  const pick=man?(room.game==="jigsaw"?[...man.jigsaw,...man.games]:room.game==="coloring"?man.coloring:room.game==="difference"?man["spot-difference"]:[]):[];
  if(pick.length&&!pick.includes(preStartImg))preStartImg=pick[0];
  const gInfo=GAME_INFO[room.game]||{title:room.game};
- gm.innerHTML=room.game==="chess"?`<div class="card"><b>Chess Room settings</b><p class="note">2 players play (White &amp; Black), extra members join as spectators.</p><div class="row"><label>Clock <select id="ch-clock"><option value="0">Off</option><option value="300">5 minutes</option><option value="600">10 minutes</option></select></label></div></div>`:room.game==="strawberry-seasons"?`<div class="card"><b>Strawberry Seasons settings</b><p class="note">2-4 players pick a character and race through Spring, Summer, Autumn, and Winter.</p><div class="row"><label>Character <select id="ss-char"><option value="hello-kitty">Hello Kitty</option><option value="my-melody">My Melody</option><option value="keroppi">Keroppi</option><option value="tuxedo-sam">Tuxedo Sam</option></select></label><label>Turn timer <select id="ss-tsec"><option value="20">20s</option><option value="30" selected>30s</option><option value="45">45s</option></select></label></div></div>`:["memory","crossword","quiz"].includes(room.game)?`<div class="card"><b>${esc(gInfo.title)}</b><p class="note" style="margin:4px 0 0">${esc(gInfo.desc)}</p></div>`:`<div class="card"><b>Pick a picture for ${esc(gInfo.title)}</b>${pick.length?`<div class="thumbs" id="pk">${pick.map(p=>`<img src="${A+p}" data-v="${p}" class="${preStartImg===p?"sel":""}" alt="">`).join("")}</div>`:`<p class="note">Loading pictures...</p>`}${room.game==="jigsaw"?`<div class="row">Pieces <select id="pz"><option value="4,3">12</option><option value="6,4">24</option><option value="8,6">48</option><option value="10,10">100</option></select></div>`:""}</div>`;
- $("#ss-char")?.addEventListener("change",e=>send({t:"character",character:e.target.value}));
+ gm.innerHTML=room.game==="chess"?`<div class="card"><b>Chess Room settings</b><p class="note">2 players play (White &amp; Black), extra members join as spectators.</p><div class="row"><label>Clock <select id="ch-clock"><option value="0">Off</option><option value="300">5 minutes</option><option value="600">10 minutes</option></select></label></div></div>`:room.game==="strawberry-seasons"?`<div class="card"><b>Strawberry Seasons settings</b><p class="note">2-4 players pick a character and race through Spring, Summer, Autumn, and Winter.</p><div class="row" style="align-items:center"><div id="ss-char-preview" style="width:132px;height:132px;border:2px solid var(--border);border-radius:12px;background:var(--accent-soft);display:flex;align-items:center;justify-content:center"></div><div style="display:flex;flex-direction:column;gap:8px"><label>Character <select id="ss-char"><option value="hello-kitty">Hello Kitty</option><option value="my-melody">My Melody</option><option value="keroppi">Keroppi</option><option value="tuxedo-sam">Tuxedo Sam</option></select></label><label>Turn timer <select id="ss-tsec"><option value="20">20s</option><option value="30" selected>30s</option><option value="45">45s</option></select></label></div></div></div>`:["memory","crossword","quiz"].includes(room.game)?`<div class="card"><b>${esc(gInfo.title)}</b><p class="note" style="margin:4px 0 0">${esc(gInfo.desc)}</p></div>`:`<div class="card"><b>Pick a picture for ${esc(gInfo.title)}</b>${pick.length?`<div class="thumbs" id="pk">${pick.map(p=>`<img src="${A+p}" data-v="${p}" class="${preStartImg===p?"sel":""}" alt="">`).join("")}</div>`:`<p class="note">Loading pictures...</p>`}${room.game==="jigsaw"?`<div class="row">Pieces <select id="pz"><option value="4,3">12</option><option value="6,4">24</option><option value="8,6">48</option><option value="10,10">100</option></select></div>`:""}</div>`;
+ if(room.game==="strawberry-seasons"&&$("#ss-char")){
+  let disposePreview=null;
+  const updatePreview=()=>{if(disposePreview)disposePreview();if(window.HWM3DCharacters)disposePreview=window.HWM3DCharacters.mountCharacterPreview($("#ss-char-preview"),$("#ss-char").value)};
+  updatePreview();
+  $("#ss-char").addEventListener("change",e=>{updatePreview();send({t:"character",character:e.target.value})});
+ }
  if($("#pk"))$("#pk").onclick=e=>{if(e.target.dataset.v){preStartImg=e.target.dataset.v;[...$("#pk").children].forEach(c=>c.classList.toggle("sel",c===e.target))}};
 }
 function inRoom(){
