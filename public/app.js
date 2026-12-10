@@ -129,7 +129,7 @@ async function refreshHomeWidgets(){
   }catch{}
 }
 async function who(){me=(await (await fetch("/api/me")).json()).me;applyViewerTheme();if(me){connect();refreshFriendsPanel();refreshHomeWidgets()}else{setWsStatus("offline");renderFriendsPanel()}const c=$(".cal");return me}
-function gate(){V().innerHTML=`<h2 class="t box">Come on in</h2><div class="in"><p>Log in or make a new page. Names are 3-16 letters, numbers, _ or -.</p><div class="row"><input id="gn" placeholder="Your name" autocomplete="username" maxlength="16"><input id="gp" type="password" placeholder="Password (6+)" autocomplete="current-password"></div><div class="row"><button id="gl">Log in</button><button class="alt" id="gr">Create my page</button></div><p class="err" id="ge"></p></div>`;
+function gate(){V().innerHTML=`<h2 class="t box">Come on in</h2><div class="in"><p>Log in or make a new page. Names are 3-16 letters, numbers, _ or -.</p><div class="row"><input id="gn" placeholder="Your name" autocomplete="username" maxlength="16"><input id="gp" type="password" placeholder="Password (8+)" autocomplete="current-password" maxlength="128"></div><div class="row"><button id="gl">Log in</button><button class="alt" id="gr">Create my page</button></div><p class="err" id="ge"></p></div>`;
  $("#gp").onkeydown=e=>e.key==="Enter"&&$("#gl").click();
  for(const [id,u] of [["gl","login"],["gr","register"]])$("#"+id).onclick=async()=>{try{await api(u,"POST",{name:$("#gn").value,pass:$("#gp").value});await who();reroute()}catch(e){$("#ge").textContent=e.message}}}
 const hd=t=>`<h2 class="t box-hd">${t}</h2>`;
@@ -330,7 +330,7 @@ async function plaza(arg){
    <div class="catalog" id="cat-grid">${Object.entries(GAME_INFO).map(([id,g])=>`<button type="button" class="cat-card${selectedGame===id?" sel":""}" data-game="${id}" aria-pressed="${selectedGame===id}"><img src="${esc(g.img)}" alt="" style="${g.bg?`object-fit:contain;padding:8px;background:${g.bg}`:""}"><b>${esc(g.title)}</b><small>${esc(g.players)}</small></button>`).join("")}</div>
   </div>
   <div class="card" id="launch-box"></div>
-  <div class="card"><b>Join Private Room by Code</b><div class="row"><input id="jc" maxlength="6" placeholder="Room code (e.g. ABC123)"><button type="button" id="jb" class="alt">Join with Code</button></div></div>
+  <div class="card"><b>Join Private Room by Code</b><div class="row"><input id="jc" maxlength="12" placeholder="Room code (12 characters)" autocomplete="off"><input id="jpw" type="password" maxlength="64" placeholder="Optional room password" autocomplete="current-password"><button type="button" id="jb" class="alt">Join with Code</button></div></div>
   <div class="card"><div class="row" style="margin:0 0 6px;justify-content:space-between"><b>Active Public Rooms</b><button type="button" class="sm alt" id="ref-rooms">Refresh</button></div><div id="pub-rooms"></div></div>
  </div>`;
  const renderLaunch=()=>{
@@ -350,8 +350,9 @@ async function plaza(arg){
  $("#ret-room")?.addEventListener("click",()=>inRoom());
  $("#lv-cur")?.addEventListener("click",()=>{send({t:"leave"});room=null;gs=null;chat=[];renderFriendsPanel();plaza(selectedGame)});
  $("#ref-rooms").onclick=loadPublicRooms;
- $("#jb").onclick=()=>send({t:"join",id:$("#jc").value});
+ $("#jb").onclick=()=>send({t:"join",id:$("#jc").value,password:$("#jpw").value});
  $("#jc").onkeydown=e=>e.key==="Enter"&&$("#jb").click();
+ $("#jpw").onkeydown=e=>e.key==="Enter"&&$("#jb").click();
 }
 function syncInRoomView(resetChat=false){
  if(!room||!$("#inroom-wrap"))return;
@@ -385,6 +386,7 @@ function renderPreStart(man){
   let disposePreview=null;
   const updatePreview=()=>{if(disposePreview)disposePreview();if(window.HWM3DCharacters)disposePreview=window.HWM3DCharacters.mountCharacterPreview($("#ss-char-preview"),$("#ss-char").value)};
   updatePreview();
+   send({t:"character",character:$("#ss-char").value});
   $("#ss-char").addEventListener("change",e=>{updatePreview();send({t:"character",character:e.target.value})});
  }
  if($("#pk"))$("#pk").onclick=e=>{if(e.target.dataset.v){preStartImg=e.target.dataset.v;[...$("#pk").children].forEach(c=>c.classList.toggle("sel",c===e.target))}};

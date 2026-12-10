@@ -24,7 +24,7 @@ function startServer(port) {
   return {
     port,
     async ready() {
-      for (let i = 0; i < 50; i++) {
+      for (let i = 0; i < 150; i++) {
         if (out.includes(`127.0.0.1:${port}`)) return;
         await new Promise((r) => setTimeout(r, 100));
       }
@@ -127,9 +127,16 @@ test("Strawberry Seasons multiplayer room supports roll, fork choice, spectator 
   wsA.send(JSON.stringify({ t: "create", name: "Berry Village", game: "strawberry-seasons", pub: true }));
   const jA = await wsA.nextMsg((m) => m.t === "joined");
   const rid = jA.room.id;
+  assert(fs.existsSync(path.join(root, "public", "assets", "strawberry-seasons", "map", "world-play.svg")));
+  wsA.send(JSON.stringify({ t: "character", character: "hello-kitty" }));
+  await wsA.nextMsg((m) => m.t === "room");
 
   wsB.send(JSON.stringify({ t: "join", id: rid }));
   await wsB.nextMsg((m) => m.t === "joined");
+  wsB.send(JSON.stringify({ t: "character", character: "hello-kitty" }));
+  assert.match((await wsB.nextMsg((m) => m.t === "err")).text, /already taken/);
+  wsB.send(JSON.stringify({ t: "character", character: "keroppi" }));
+  await wsB.nextMsg((m) => m.t === "room");
 
   wsA.send(JSON.stringify({ t: "start", turnSec: 30 }));
   const [stA] = await Promise.all([

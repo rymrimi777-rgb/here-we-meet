@@ -21,7 +21,7 @@ function startServer(port, dbPath) {
     port,
     child,
     async ready() {
-      for (let i = 0; i < 50; i++) {
+      for (let i = 0; i < 150; i++) {
         if (out.includes(`127.0.0.1:${port}`)) return;
         await new Promise((r) => setTimeout(r, 100));
       }

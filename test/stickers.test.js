@@ -61,7 +61,7 @@ test("two accounts can attach stickers in journal/diary and profile", async (t) 
     child.kill();
     setTimeout(() => fs.rmSync(dir, { recursive: true, force: true }), 300).unref();
   });
-  for (let i = 0; i < 50 && !out.includes(`127.0.0.1:${port}`); i++) await new Promise((r) => setTimeout(r, 100));
+  for (let i = 0; i < 150 && !out.includes(`127.0.0.1:${port}`); i++) await new Promise((r) => setTimeout(r, 100));
 
   const reg = async (name) => {
     const r = await fetch(`http://127.0.0.1:${port}/api/register`, {

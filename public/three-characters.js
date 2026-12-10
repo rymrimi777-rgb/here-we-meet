@@ -103,6 +103,60 @@ export function mountCharacterPreview(container, characterId) {
         mixer = new THREE.AnimationMixer(clone);
         mixer.clipAction(animations[0]).play();
       }
+
+      export function mountBoardCharacter(container, characterId) {
+        if (!container) return () => {};
+        let disposed = false;
+        let rafId = 0;
+        const w = Math.max(container.clientWidth || 34, 34);
+        const h = Math.max(container.clientHeight || 34, 34);
+        const scene = new THREE.Scene();
+        const camera = new THREE.PerspectiveCamera(32, w / h, 0.1, 30);
+        camera.position.set(0, 1.15, 3.1);
+        camera.lookAt(0, 0.72, 0);
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.setSize(w, h);
+        container.innerHTML = "";
+        container.appendChild(renderer.domElement);
+        scene.add(
+          new THREE.AmbientLight(0xffffff, 1.45),
+          (() => { const light = new THREE.DirectionalLight(0xfff3f8, 1.1); light.position.set(2, 4, 3); return light; })()
+        );
+        const holder = new THREE.Group();
+        scene.add(holder);
+        let mixer = null;
+        const clock = new THREE.Clock();
+        loadCharacterModel(characterId).then(({ scene: model, animations }) => {
+          if (disposed) return;
+          const clone = model.clone(true);
+          holder.add(clone);
+          if (animations?.length) {
+            mixer = new THREE.AnimationMixer(clone);
+            mixer.clipAction(animations[0]).play();
+          }
+        }).catch(() => {
+          if (!disposed) container.innerHTML = "<span class='note'>?</span>";
+        });
+        const tick = () => {
+          if (disposed) return;
+          rafId = requestAnimationFrame(tick);
+          const dt = clock.getDelta();
+          if (mixer) mixer.update(dt);
+          else {
+            holder.rotation.y = Math.sin(clock.elapsedTime * 1.2) * 0.28;
+            holder.position.y = Math.abs(Math.sin(clock.elapsedTime * 2)) * 0.025;
+          }
+          renderer.render(scene, camera);
+        };
+        tick();
+        return () => {
+          disposed = true;
+          cancelAnimationFrame(rafId);
+          renderer.dispose();
+          if (renderer.domElement.parentNode === container) container.removeChild(renderer.domElement);
+        };
+      }
     })
     .catch(() => {
       if (!disposed) {
@@ -140,5 +194,6 @@ window.HWM3DCharacters = {
   CHARACTER_MODELS,
   loadCharacterModel,
   mountCharacterPreview,
+  mountBoardCharacter,
   disposeObject3D
 };

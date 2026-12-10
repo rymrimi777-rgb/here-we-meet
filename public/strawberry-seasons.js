@@ -1,6 +1,7 @@
 (function (root) {
   const SS_ASSETS = "assets/strawberry-seasons/";
   let ssBoard = null, ssSlots = null, ssClockTick = null, lastCardTs = 0, lastAnimKey = "";
+  let ssCharacterDisposers = [];
 
   async function loadSsMeta() {
     if (!ssBoard) ssBoard = await fetch(SS_ASSETS + "board.json").then((r) => r.json());
@@ -55,6 +56,8 @@
     if (!gm || !gs) return;
     await loadSsMeta();
     clearInterval(ssClockTick);
+    ssCharacterDisposers.forEach((dispose) => dispose());
+    ssCharacterDisposers = [];
 
     const tileMap = new Map(ssBoard.tiles.map((t) => [t.id, t]));
     const curP = gs.players[gs.turnIdx];
@@ -69,7 +72,7 @@
       const same = gs.players.filter((q) => q.tileId === p.tileId);
       const si = same.findIndex((q) => q.id === p.id);
       const [ox, oy] = (offsets[same.length - 1] || offsets[0])[si] || [0, 0];
-      return `<div class="ss-tok${idx === gs.turnIdx && !gs.finished ? " active" : ""}" data-pid="${esc(p.id)}" style="left:${(tile.x + ox).toFixed(2)}%;top:${(tile.y + oy).toFixed(2)}%;border-color:${p.color}" title="${esc(p.name)} (${esc(p.charName)})"><img src="${esc(p.charImg)}" alt="${esc(p.charName)}"></div>`;
+      return `<div class="ss-tok${idx === gs.turnIdx && !gs.finished ? " active" : ""}" data-pid="${esc(p.id)}" data-character="${esc(p.character)}" style="left:${(tile.x + ox).toFixed(2)}%;top:${(tile.y + oy).toFixed(2)}%;border-color:${p.color}" title="${esc(p.name)} (${esc(p.charName)})"><span class="ss-3d-token" aria-label="${esc(p.charName)}"></span></div>`;
     }).join("");
 
     const forkHtml = gs.pendingFork && isMyTurn ? (() => {
@@ -128,7 +131,7 @@
       </div>
       <div class="ss-main-grid">
         <div class="ss-board" aria-label="Strawberry Seasons village board">
-          <img class="ss-map-img" src="${SS_ASSETS}map/board-map.png" alt="Strawberry Seasons board map">
+          <img class="ss-map-img" src="${SS_ASSETS}map/world-play.svg" alt="Custom Strawberry Seasons village board">
           <img class="ss-deco ss-deco-tree" src="${SS_ASSETS}stickers/snow-tree.png" alt="">
           <img class="ss-deco ss-deco-flowers" src="${SS_ASSETS}stickers/strawberry-flowers.png" alt="">
           ${tokensHtml}
@@ -141,6 +144,13 @@
       </div>
     </div>`;
 
+    gm.querySelectorAll(".ss-tok[data-character]").forEach((token) => {
+      const character = token.dataset.character;
+      const container = token.querySelector(".ss-3d-token");
+      if (container && window.HWM3DCharacters) {
+        ssCharacterDisposers.push(window.HWM3DCharacters.mountBoardCharacter(container, character));
+      }
+    });
     $("#ss-help-btn")?.addEventListener("click", (e) => {
       const box = $("#ss-help-box");
       if (!box) return;

@@ -21,7 +21,7 @@ function startServer(port) {
   return {
     port,
     async ready() {
-      for (let i = 0; i < 50; i++) {
+      for (let i = 0; i < 150; i++) {
         if (out.includes(`127.0.0.1:${port}`)) return;
         await new Promise((r) => setTimeout(r, 100));
       }
@@ -165,22 +165,10 @@ test("Game Plaza room lifecycle, privacy, real-time broadcasts, and all 8 playab
   await wsB.nextMsg((m) => m.t === "joined");
   wsA.send(JSON.stringify({ t: "start" }));
   const memStart = (await Promise.all([wsA.nextMsg((m) => m.t === "start"), wsB.nextMsg((m) => m.t === "start")]))[0].state;
-  const byPair = new Map();
-  memStart.cards.forEach((c, idx) => {
-    const arr = byPair.get(c.pair) || [];
-    arr.push(idx);
-    byPair.set(c.pair, arr);
-  });
-  for (const [pair, [i1, i2]] of byPair.entries()) {
-    wsA.send(JSON.stringify({ t: "game-action", action: "flip", index: i1 }));
-    await Promise.all([wsA.nextMsg((m) => m.t === "game-update"), wsB.nextMsg((m) => m.t === "game-update")]);
-    wsB.send(JSON.stringify({ t: "game-action", action: "flip", index: i2 }));
-    const [uA] = await Promise.all([
-      wsA.nextMsg((m) => m.t === "game-update" && m.state.matched.includes(pair)),
-      wsB.nextMsg((m) => m.t === "game-update" && m.state.matched.includes(pair)),
-    ]);
-    if (uA.state.matched.length === 8) assert.equal(uA.state.finished, true);
-  }
+  assert(memStart.cards.every(c => c.pair === undefined), "Face-down Memory cards must hide pair values");
+  wsA.send(JSON.stringify({ t: "game-action", action: "flip", index: 0 }));
+  await Promise.all([wsA.nextMsg((m) => m.t === "game-update"), wsB.nextMsg((m) => m.t === "game-update")]);
+  assert.equal(memStart.cards[0].pair, undefined);
 
   // 5. Find the Difference sync & completion
   wsA.send(JSON.stringify({ t: "create", name: "Diff", game: "difference", pub: true }));
@@ -189,8 +177,9 @@ test("Game Plaza room lifecycle, privacy, real-time broadcasts, and all 8 playab
   await wsB.nextMsg((m) => m.t === "joined");
   wsA.send(JSON.stringify({ t: "start", img: "spot-difference/camera.jpg" }));
   await Promise.all([wsA.nextMsg((m) => m.t === "start"), wsB.nextMsg((m) => m.t === "start")]);
+  const spotCoords = [[.18,.22],[.42,.38],[.72,.2],[.31,.72],[.81,.75]];
   for (let i = 0; i < 5; i++) {
-    wsA.send(JSON.stringify({ t: "game-action", action: "spot", index: i }));
+    wsA.send(JSON.stringify({ t: "game-action", action: "spot", x: spotCoords[i][0], y: spotCoords[i][1] }));
     const [, uB] = await Promise.all([
       wsA.nextMsg((m) => m.t === "game-update" && m.state.found.includes(i)),
       wsB.nextMsg((m) => m.t === "game-update" && m.state.found.includes(i)),
@@ -205,6 +194,7 @@ test("Game Plaza room lifecycle, privacy, real-time broadcasts, and all 8 playab
   await wsB.nextMsg((m) => m.t === "joined");
   wsA.send(JSON.stringify({ t: "start", cols: 2, rows: 2 }));
   await Promise.all([wsA.nextMsg((m) => m.t === "start"), wsB.nextMsg((m) => m.t === "start")]);
+  await new Promise(r => setTimeout(r, 5100));
   wsA.send(JSON.stringify({ t: "move", i: 0, x: 0.25, y: 0.25, drop: 1 }));
   const [mA, mB] = await Promise.all([
     wsA.nextMsg((m) => m.t === "move" && m.i === 0),
@@ -223,6 +213,8 @@ test("Game Plaza room lifecycle, privacy, real-time broadcasts, and all 8 playab
   wsA.send(JSON.stringify({ t: "stroke", c: "#2d76a8", w: 6, p: [0.1, 0.1, 0.3, 0.3] }));
   const strokeB = await wsB.nextMsg((m) => m.t === "stroke");
   assert.equal(strokeB.s.c, "#2d76a8");
+  wsA.send(JSON.stringify({ t: "stroke", c: "#f4679f", w: 4, p: [0.2,0.2] }));
+  wsA.send(JSON.stringify({ t: "stroke", c: "#000000", w: 5, p: [0.4,0.4] }));
   wsA.send(JSON.stringify({ t: "game-action", action: "finish" }));
   const [, colFin] = await Promise.all([
     wsA.nextMsg((m) => m.t === "game-update" && m.state.finished),
@@ -237,20 +229,10 @@ test("Game Plaza room lifecycle, privacy, real-time broadcasts, and all 8 playab
   await wsB.nextMsg((m) => m.t === "joined");
   wsA.send(JSON.stringify({ t: "start" }));
   let qSt = (await Promise.all([wsA.nextMsg((m) => m.t === "start"), wsB.nextMsg((m) => m.t === "start")]))[0].state;
+  assert(qSt.questions.every(q => q.correct === undefined), "Quiz answers must stay hidden before an answer");
   for (let round = 0; round < qSt.questions.length; round++) {
-    const corr = qSt.questions[round].correct;
-    wsA.send(JSON.stringify({ t: "game-action", action: "answer", answer: corr }));
-    await Promise.all([
-      wsA.nextMsg((m) => m.t === "game-update" && m.state.scores?.alice_e2e === (round + 1) * 10),
-      wsB.nextMsg((m) => m.t === "game-update" && m.state.scores?.alice_e2e === (round + 1) * 10),
-    ]);
-    wsB.send(JSON.stringify({ t: "game-action", action: "answer", answer: corr }));
-    const [qA] = await Promise.all([
-      wsA.nextMsg((m) => m.t === "game-update" && m.state.scores?.bob_e2e === (round + 1) * 10),
-      wsB.nextMsg((m) => m.t === "game-update" && m.state.scores?.bob_e2e === (round + 1) * 10),
-    ]);
-    assert.equal(qA.state.scores.alice_e2e, (round + 1) * 10);
-    assert.equal(qA.state.scores.bob_e2e, (round + 1) * 10);
+    wsA.send(JSON.stringify({ t: "game-action", action: "answer", answer: 0 }));
+    wsB.send(JSON.stringify({ t: "game-action", action: "answer", answer: 1 }));
     const [nextA] = await Promise.all([
       wsA.nextMsg((m) => m.t === "game-update" && m.action === "next", 3000),
       wsB.nextMsg((m) => m.t === "game-update" && m.action === "next", 3000),

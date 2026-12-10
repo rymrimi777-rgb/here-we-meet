@@ -127,7 +127,6 @@ export function mount3DDice(container) {
           sz: cube.rotation.z,
           tx: rx + Math.PI * 2 * (1 + Math.floor(Math.random() * 2)),
           ty: ry + Math.PI * 2 * (1 + Math.floor(Math.random() * 2)),
-          sz_unused: 0,
           tz: rz,
           resolve
         };
