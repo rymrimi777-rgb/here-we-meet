@@ -84,7 +84,7 @@ app.disable("x-powered-by");
 app.use((req,res,next)=>{
  const nonce=crypto.randomBytes(16).toString("base64");
  res.locals.cspNonce=nonce;
- res.setHeader("Content-Security-Policy",`default-src 'self'; img-src 'self' data: blob:; script-src 'self' 'nonce-${nonce}'; style-src 'self' 'unsafe-inline'; connect-src 'self' ws: wss:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'; form-action 'self'`);
+ res.setHeader("Content-Security-Policy",`default-src 'self'; img-src 'self' data: blob:; script-src 'self' 'nonce-${nonce}'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' ws: wss:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'; form-action 'self'`);
  res.setHeader("X-Content-Type-Options","nosniff");
  res.setHeader("Referrer-Policy","strict-origin-when-cross-origin");
  res.setHeader("X-Frame-Options","SAMEORIGIN");
@@ -104,8 +104,8 @@ app.get(["/","/index.html"],(req,res)=>{
  const safeJson=JSON.stringify(th).replace(/</g,"\\u003c");
  const nonce=res.locals.cspNonce;
  let html=fs.readFileSync(indexHtmlPath,"utf8")
-  .replace("<!--HWM_THEME-->",`<script nonce="${nonce}">window.__HWM_THEME__=${safeJson};</script>`)
-  .replace(/<script(?=[ >])/g,`<script nonce="${nonce}"`);
+  .replace("<!--HWM_THEME-->",`<script>window.__HWM_THEME__=${safeJson};</script>`)
+  .replace(/<script\b([^>]*)>/gi,(tag,attrs)=>/\bnonce\s*=/.test(attrs)?tag:`<script nonce="${nonce}"${attrs}>`);
  res.setHeader("Cache-Control","no-store");
  res.type("html").send(html);
 });

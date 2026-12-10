@@ -70,6 +70,18 @@ test("security regressions: malformed strokes stay alive and avatar uploads cann
   ws.close();
 
   const page = await fetch(`http://127.0.0.1:${port}/`);
-  assert.match(page.headers.get("content-security-policy"), /script-src 'self' 'nonce-/);
+  const csp = page.headers.get("content-security-policy");
+  assert.match(csp, /script-src 'self' 'nonce-/);
+  assert.match(csp, /style-src 'self' 'unsafe-inline' https:\/\/fonts\.googleapis\.com/);
+  assert.match(csp, /font-src 'self' data: https:\/\/fonts\.gstatic\.com/);
   assert.equal(page.headers.get("cross-origin-opener-policy"), "same-origin");
+  const nonce = csp.match(/script-src 'self' 'nonce-([^']+)'/)[1];
+  const html = await page.text();
+  for (const match of html.matchAll(/<script\b([^>]*)>/gi)) {
+    if (/\bsrc\s*=/.test(match[1])) continue;
+    assert(match[1].includes(`nonce="${nonce}"`), "Every inline script must carry the response nonce");
+  }
+  assert.match(html, /<script\b[^>]*type="importmap"[^>]*>\{"imports":\{"three":"\/vendor\/three\/build\/three\.module\.js"\}\}<\/script>/);
+  const favicon = await fetch(`http://127.0.0.1:${port}/favicon.svg`);
+  assert.equal(favicon.status, 200);
 });
