@@ -1,6 +1,7 @@
 (function (root) {
   const SS_ASSETS = "assets/strawberry-seasons/";
-  let ssBoard = null, ssSlots = null, ssClockTick = null, lastCardTs = 0, lastAnimKey = "";
+  let ssBoard = null, ssSlots = null, ssClockTick = null;
+  let lastCardKey = "", cardFlipped = false, lastDiceRollKey = "", lastMoveAnimKey = "";
   let ssCharacterDisposers = [];
 
   async function loadSsMeta() {
@@ -30,15 +31,22 @@
 
   function renderCardOverlay(card) {
     if (!card || !ssSlots) {
+      lastCardKey = "";
+      cardFlipped = false;
       return `<div class="ss-card-slot"><img src="${SS_ASSETS}cards/card-back.webp" alt="Card back"></div>`;
     }
     const deckKey = ssSlots.cards[card.deck] ? card.deck : "spring";
     const box = ssSlots.cards[deckKey];
     const ink = ssSlots.ink || "#3A2433";
-    const flipCls = card.ts && card.ts !== lastCardTs ? " flipping" : "";
-    lastCardTs = card.ts || lastCardTs;
+    const cardKey = String(card.ts || `${card.deck}:${card.title}`);
+    const isNewCard = cardKey !== lastCardKey;
+    if (isNewCard) {
+      lastCardKey = cardKey;
+      cardFlipped = false;
+    }
+    const flipCls = isNewCard ? " flipping" : "";
     return `
-      <div class="ss-card-slot${flipCls}">
+      <div class="ss-card-slot${flipCls}${cardFlipped ? " is-flipped" : ""}" data-season-card role="button" tabindex="0" aria-label="Flip season card" aria-pressed="${cardFlipped}">
         <div class="ss-card-inner">
           <div class="ss-card-face ss-card-back"><img src="${SS_ASSETS}cards/card-back.webp" alt="Card back"></div>
           <div class="ss-card-face ss-card-front">
@@ -144,6 +152,24 @@
       </div>
     </div>`;
 
+    const seasonCard = gm.querySelector("[data-season-card]");
+    if (seasonCard) {
+      const flipCard = () => {
+        cardFlipped = !cardFlipped;
+        seasonCard.classList.toggle("is-flipped", cardFlipped);
+        seasonCard.setAttribute("aria-pressed", String(cardFlipped));
+      };
+      seasonCard.addEventListener("click", flipCard);
+      seasonCard.addEventListener("keydown", (event) => {
+        if (event.key !== "Enter" && event.key !== " ") return;
+        event.preventDefault();
+        flipCard();
+      });
+      seasonCard.addEventListener("animationend", (event) => {
+        if (event.animationName === "ssFlip") seasonCard.classList.remove("flipping");
+      });
+    }
+
     gm.querySelectorAll(".ss-tok[data-character]").forEach((token) => {
       const character = token.dataset.character;
       const container = token.querySelector(".ss-3d-token");
@@ -164,6 +190,9 @@
     });
 
     // Step-by-step path animation along lastMovePath
+    const diceRollKey = gs.lastRoll
+      ? `${gs.lastRoll.ts || 0}:${gs.lastRoll.by}:${gs.lastRoll.roll}`
+      : "";
     if (window.HWM3DDice && document.getElementById("ss-3d-dice")) {
       const diceBox = document.getElementById("ss-3d-dice");
       if (!window.__ssDiceCtrl || window.__ssDiceEl !== diceBox) {
@@ -171,13 +200,14 @@
         window.__ssDiceEl = diceBox;
         window.__ssDiceCtrl = window.HWM3DDice.mount3DDice(diceBox);
       }
-      if (gs.lastRoll?.roll && animKey !== lastAnimKey) {
+      if (gs.lastRoll?.roll && diceRollKey !== lastDiceRollKey) {
+        lastDiceRollKey = diceRollKey;
         window.__ssDiceCtrl.rollTo(gs.lastRoll.roll);
       }
     }
-    const animKey = `${gs.lastRoll?.ts || 0}:${(gs.lastMovePath || []).join(",")}`;
-    if (gs.lastMovePath && gs.lastMovePath.length > 1 && animKey !== lastAnimKey && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      lastAnimKey = animKey;
+    const moveAnimKey = `${gs.lastRoll?.ts || 0}:${(gs.lastMovePath || []).join(",")}`;
+    if (gs.lastMovePath && gs.lastMovePath.length > 1 && moveAnimKey !== lastMoveAnimKey && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      lastMoveAnimKey = moveAnimKey;
       const mover = gs.players.find((p) => p.name === gs.lastRoll?.by);
       const tokEl = mover && gm.querySelector(`.ss-tok[data-pid="${CSS.escape(mover.id)}"]`);
       if (tokEl) {

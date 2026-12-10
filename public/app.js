@@ -210,7 +210,7 @@ async function messages(to){
  const peerAv=fr.find(x=>eqName(x.name,to))?.avatar||hist.find(x=>!x.mine)?.avatar;
  const line=m=>`<div class="row" data-mid="${m.id||""}" style="justify-content:${m.mine?"flex-end":"flex-start"}"><img class="av" style="width:28px;height:28px" src="${esc(avSrc(m.avatar||(m.mine?me.avatar:peerAv)))}" alt=""><span class="card" style="margin:0">${esc(m.text)}</span></div>`;
  const pendingHtml=dmQueue.filter(q=>eqName(q.to,to)).map(q=>`<div class="row" data-cid="${esc(q.cid)}" style="justify-content:flex-end;opacity:.7"><img class="av" style="width:28px;height:28px" src="${esc(avSrc(me.avatar))}" alt=""><span class="card" style="margin:0">${esc(q.text)} <small class="chip">queued</small></span></div>`).join("");
- $("#ml").innerHTML=`<h3>${esc(to)} <small class="chip" id="dm-conn"></small></h3><div id="mb" style="max-height:300px;overflow:auto">${hist.map(line).join("")||"<p class='note' style='padding:8px'>No messages yet. Say hello!</p>"}${pendingHtml}</div><div class="row"><input id="mt" maxlength="500" style="flex:1" placeholder="Write a message to ${esc(to)}..."><button type="button" id="ms">Send</button></div>`;
+ $("#ml").innerHTML=`<h3>${esc(to)} <small class="chip" id="dm-conn"></small></h3><div id="mb" style="max-height:300px;overflow:auto">${hist.map(line).join("")||"<p class='note' style='padding:8px'>No messages yet. Say hello!</p>"}${pendingHtml}</div><form id="dm-form" class="row"><input id="mt" type="text" maxlength="500" style="flex:1" placeholder="Write a message to ${esc(to)}..." autocomplete="off"><button type="submit" id="ms">Send</button></form>`;
  $("#mb").scrollTop=1e9;
  setWsStatus(wsState);
  if($("#dm-tabs")&&inbox.some(i=>eqName(i.name,to))){$("#dm-tabs").innerHTML=buildTabs(inbox.filter(i=>!eqName(i.name,to)))}
@@ -228,7 +228,7 @@ async function messages(to){
    }
   }
  };
- $("#ms").onclick=go;$("#mt").onkeydown=e=>e.key==="Enter"&&go();
+ $("#dm-form").addEventListener("submit",e=>{e.preventDefault();go()});
 }
 const MAN=fetch(A+"manifest.json").then(r=>r.json());
 async function customize(){const man=await MAN,u=me;
@@ -395,7 +395,7 @@ function inRoom(){
  if(!room)return plaza(selectedGame);
  preStartImg="";
  V().innerHTML=`<h2 class="t box-hd" id="rm-hd">${esc(room.name)} · ${esc(GAME_INFO[room.game]?.title||room.game)} · <span class="chip">Code: ${esc(room.id)}</span></h2><div class="in" id="inroom-wrap"><div class="row" id="pl"></div><p class="note" id="room-wait" style="margin:0 0 6px"></p><div class="row"><button type="button" id="rd" class="alt">Ready</button><button type="button" id="st">Start Game</button><button type="button" id="lv" class="sm alt">Leave</button><input id="inv" placeholder="Friend's name" style="width:120px"><button type="button" id="ib" class="sm">Invite</button></div><div id="gm"></div>
- <div class="card"><div class="row" style="margin:0 0 4px;justify-content:space-between"><b>Room chat</b><small class="chip" id="room-conn"></small></div><div id="cl" style="max-height:140px;overflow:auto"></div><div class="row"><input id="ct" maxlength="200" style="flex:1" placeholder="Room chat"><button type="button" id="cs" class="sm">Send</button></div></div></div>`;
+ <div class="card"><div class="row" style="margin:0 0 4px;justify-content:space-between"><b>Room chat</b><small class="chip" id="room-conn"></small></div><div id="cl" style="max-height:140px;overflow:auto"></div><form id="room-chat-form" class="row" style="margin:0"><input id="ct" type="text" maxlength="200" style="flex:1" placeholder="Room chat" autocomplete="off"><button type="submit" id="cs" class="sm">Send</button></form></div></div>`;
  setWsStatus(wsState);renderFriendsPanel();
  renderedChatIds=new Set();$("#cl").innerHTML="";
  chat.forEach(c=>{if(c.id)renderedChatIds.add(c.id);$("#cl").insertAdjacentHTML("beforeend",`<div class="row" data-rcid="${esc(c.id||"")}" style="margin:3px 0"><img class="av" style="width:24px;height:24px" src="${esc(avSrc(c.avatar))}" alt=""><span><b>${esc(c.name)}</b> ${esc(c.text)}</span></div>`)});
@@ -417,7 +417,7 @@ function inRoom(){
  $("#lv").onclick=()=>{send({t:"leave"});room=null;gs=null;chat=[];renderedChatIds=new Set();renderFriendsPanel();plaza(selectedGame)};
  $("#ib").onclick=()=>{const to=$("#inv").value.trim();if(!to)return note("Enter a friend's username first",1);if(send({t:"invite",to})){note("Invite sent");$("#inv").value=""}};
  const sc=()=>{const t=$("#ct").value.trim();if(!t)return note("Write a message first",1);if(t.length>200)return note("Message is too long (max 200 characters)",1);if(send({t:"chat",text:t}))$("#ct").value=""};
- $("#cs").onclick=sc;$("#ct").onkeydown=e=>e.key==="Enter"&&sc();
+ $("#room-chat-form").addEventListener("submit",e=>{e.preventDefault();sc()});
  $("#st").onclick=()=>{if(room.host!==me.id)return note("Only the host can start",1);const [c,r]=($("#pz")?.value||"4,3").split(",").map(Number);const clock=+($("#ch-clock")?.value||0);const turnSec=+($("#ss-tsec")?.value||30);send({t:"start",img:preStartImg,cols:c,rows:r,clock,turnSec})};
  syncInRoomView();
  if(!gs){renderPreStart(null);MAN.then(man=>{if(room&&!gs&&$("#gm"))renderPreStart(man)})}
