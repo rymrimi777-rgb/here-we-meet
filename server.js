@@ -8,9 +8,45 @@ if(process.env.NODE_ENV==="production"&&!process.env.SESSION_SECRET){
  console.error("Fatal: SESSION_SECRET is required when NODE_ENV=production");
  process.exit(1);
 }
-const dbPath=process.env.DATABASE_PATH||path.join(__dirname,"hwm.db");
+function findPersistedDatabase(){
+ if(process.env.DATABASE_PATH)return path.resolve(process.env.DATABASE_PATH);
+ const candidates=[
+  path.join(__dirname,"data","hwm.db"),
+  path.join(__dirname,"hwm.db"),
+  path.join(process.cwd(),"data","hwm.db"),
+  path.join(process.cwd(),"hwm.db"),
+ ];
+ const seen=new Set(),existing=[];
+ for(const candidate of candidates){
+  const resolved=path.resolve(candidate);
+  if(seen.has(resolved)||!fs.existsSync(resolved))continue;
+  seen.add(resolved);
+  try{
+   const probe=new DatabaseSync(resolved,{readOnly:true});
+   const count=Number(probe.prepare("SELECT COUNT(*) AS c FROM users").get()?.c||0);
+   probe.close();
+   existing.push({candidate:resolved,count});
+  }catch{}
+ }
+ if(existing.length){
+  existing.sort((a,b)=>b.count-a.count);
+  if(existing.length>1&&existing[0].count>0)console.log("Using persisted HWM database:",existing[0].candidate);
+  return existing[0].candidate;
+ }
+ return path.join(__dirname,"hwm.db");
+}
+const dbPath=findPersistedDatabase();
 fs.mkdirSync(path.dirname(dbPath),{recursive:true});
-const uploadsDir=process.env.UPLOADS_DIR||path.join(path.dirname(dbPath),"uploads");
+console.log("HWM persistent database:",dbPath);
+function findPersistedUploads(){
+ if(process.env.UPLOADS_DIR)return path.resolve(process.env.UPLOADS_DIR);
+ const candidates=[path.join(__dirname,"uploads"),path.join(path.dirname(dbPath),"uploads")];
+ for(const candidate of candidates){
+  try{if(fs.readdirSync(candidate).length)return path.resolve(candidate)}catch{}
+ }
+ return path.resolve(path.dirname(dbPath),"uploads");
+}
+const uploadsDir=findPersistedUploads();
 fs.mkdirSync(uploadsDir,{recursive:true});
 const db=new DatabaseSync(dbPath);
 db.exec("PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000;");
@@ -60,7 +96,7 @@ app.use((req,res,next)=>{
 });
 app.use(express.json({limit:"100kb"}));
 app.use("/vendor/three",express.static(path.join(__dirname,"node_modules","three"),{maxAge:"7d"}));
-app.get("/health",(_req,res)=>res.json({ok:true,service:"here-we-meet"}));
+app.get("/health",(_req,res)=>res.json({ok:true,service:"here-we-meet",database:"persistent"}));
 const indexHtmlPath=path.join(__dirname,"public","index.html");
 app.get(["/","/index.html"],(req,res)=>{
  const me=who(req);
@@ -88,10 +124,16 @@ const hash=async(p,s)=>Buffer.from(await scryptAsync(String(p).slice(0,128),s,32
 const hashRoomPass=async pw=>{const s=String(pw||"").trim().slice(0,64);if(!s)return null;const salt=crypto.randomBytes(8).toString("hex");return salt+":"+Buffer.from(await scryptAsync(s,salt,32)).toString("hex")};
 const verifyRoomPass=async(pw,stored)=>{if(!stored)return true;const [salt,hex]=String(stored).split(":");if(!salt||!hex)return false;const derived=await scryptAsync(String(pw||"").trim().slice(0,64),salt,32);const expected=Buffer.from(hex,"hex");return derived.length===expected.length&&crypto.timingSafeEqual(derived,expected)};
 const tokHash=t=>process.env.SESSION_SECRET?crypto.createHmac("sha256",process.env.SESSION_SECRET).update(t).digest("hex"):crypto.createHash("sha256").update(t).digest("hex");
+const legacyTokHash=t=>crypto.createHash("sha256").update(t).digest("hex");
 const ck=h=>Object.fromEntries((h||"").split(/;\s*/).filter(Boolean).map(c=>{const s=c.trim(),i=s.indexOf("=");return i<0?[s,""]:[s.slice(0,i),s.slice(i+1)]}));
 const who=req=>{
  const t=ck(req.headers.cookie).t;if(!t)return null;
- const token=tokHash(t),r=one("SELECT uid,created FROM sess WHERE token=?",token);
+ let token=tokHash(t),r=one("SELECT uid,created FROM sess WHERE token=?",token);
+ if(!r&&process.env.SESSION_SECRET){
+  token=legacyTokHash(t);
+  r=one("SELECT uid,created FROM sess WHERE token=?",token);
+  if(r){run("UPDATE sess SET token=? WHERE token=?",tokHash(t),token);token=tokHash(t)}
+ }
  if(!r)return null;
  if(!r.created||r.created<Date.now()-30*24*60*60*1000){run("DELETE FROM sess WHERE token=?",token);return null}
  const u=one("SELECT id,name,avatar,bio,bg,color,theme_color,theme_mode,theme_preset FROM users WHERE id=?",r.uid);

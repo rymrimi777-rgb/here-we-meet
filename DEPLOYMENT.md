@@ -12,6 +12,8 @@
 - Do **not** deploy this as a static-only site (for example, a static Pages project). It needs the Node server and WebSockets.
 - Do **not** use an ephemeral filesystem for `hwm.db`; user accounts and community data would be lost when the host replaces the instance.
 - Live game rooms, online presence and active room state reset when the server restarts. Persisted user accounts, posts, messages, scores and achievements remain in SQLite.
+- Keep `DATABASE_PATH` pointed at the same persistent file across deployments. If `DATABASE_PATH` is unset, startup may detect an existing `data/hwm.db` or `hwm.db` under the application directory.
+- Existing session cookies created before `SESSION_SECRET` was configured remain compatible; startup converts matching legacy session rows when they are next used.
 - For multiple server instances, a shared real-time service and shared database are required; this build is designed for a single instance.
 - Profile photo uploads (`UPLOADS_DIR`, defaulting to `<dirname(DATABASE_PATH)>/uploads`) also require persistent storage so uploaded avatars survive restarts. Existing original assets are preserved under `public/assets/original/`.
 
