@@ -84,7 +84,7 @@ app.disable("x-powered-by");
 app.use((req,res,next)=>{
  const nonce=crypto.randomBytes(16).toString("base64");
  res.locals.cspNonce=nonce;
- res.setHeader("Content-Security-Policy",`default-src 'self'; img-src 'self' data: blob:; script-src 'self' 'nonce-${nonce}'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' ws: wss:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'; form-action 'self'`);
+ res.setHeader("Content-Security-Policy",`default-src 'self'; img-src 'self' data: blob:; script-src 'self' 'nonce-${nonce}'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' ws: wss: blob:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'; form-action 'self'`);
  res.setHeader("X-Content-Type-Options","nosniff");
  res.setHeader("Referrer-Policy","strict-origin-when-cross-origin");
  res.setHeader("X-Frame-Options","SAMEORIGIN");

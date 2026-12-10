@@ -81,12 +81,73 @@ function mountCharacter(container, characterId, boardToken) {
   scene.add(holder);
   let mixer = null;
   const clock = new THREE.Clock();
+  const canvas = renderer.domElement;
+  let drag = null;
+  let removePreviewControls = () => {};
+
+  if (!boardToken) {
+    canvas.style.cursor = "grab";
+    canvas.style.touchAction = "none";
+    canvas.title = "Drag to rotate · Shift+drag to move";
+    canvas.setAttribute("aria-label", "3D character preview. Drag to rotate, or hold Shift while dragging to move.");
+
+    const pointerDown = (event) => {
+      if (event.button !== 0 && event.button !== 2) return;
+      event.preventDefault();
+      drag = {
+        pointerId: event.pointerId,
+        x: event.clientX,
+        y: event.clientY,
+        move: event.button === 2 || event.shiftKey
+      };
+      canvas.setPointerCapture(event.pointerId);
+      canvas.style.cursor = "grabbing";
+    };
+    const pointerMove = (event) => {
+      if (!drag || drag.pointerId !== event.pointerId) return;
+      const dx = event.clientX - drag.x;
+      const dy = event.clientY - drag.y;
+      drag.x = event.clientX;
+      drag.y = event.clientY;
+
+      if (drag.move) {
+        const viewHeight = 2 * camera.position.z * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+        const viewWidth = viewHeight * camera.aspect;
+        const maxX = Math.max(0, viewWidth / 2 - 0.8);
+        const maxY = Math.max(0, viewHeight / 2 - 0.8);
+        holder.position.x = THREE.MathUtils.clamp(holder.position.x + dx * viewWidth / width, -maxX, maxX);
+        holder.position.y = THREE.MathUtils.clamp(holder.position.y - dy * viewHeight / height, -maxY, maxY);
+      } else {
+        holder.rotation.y += dx * 0.01;
+        holder.rotation.x = THREE.MathUtils.clamp(holder.rotation.x + dy * 0.01, -0.45, 0.45);
+      }
+    };
+    const pointerUp = (event) => {
+      if (!drag || drag.pointerId !== event.pointerId) return;
+      drag = null;
+      canvas.style.cursor = "grab";
+    };
+    const preventContextMenu = (event) => event.preventDefault();
+
+    canvas.addEventListener("pointerdown", pointerDown);
+    canvas.addEventListener("pointermove", pointerMove);
+    canvas.addEventListener("pointerup", pointerUp);
+    canvas.addEventListener("pointercancel", pointerUp);
+    canvas.addEventListener("contextmenu", preventContextMenu);
+    removePreviewControls = () => {
+      canvas.removeEventListener("pointerdown", pointerDown);
+      canvas.removeEventListener("pointermove", pointerMove);
+      canvas.removeEventListener("pointerup", pointerUp);
+      canvas.removeEventListener("pointercancel", pointerUp);
+      canvas.removeEventListener("contextmenu", preventContextMenu);
+    };
+  }
 
   loadCharacterModel(characterId).then(({ scene: model, animations }) => {
     if (disposed) return;
     const clone = model.clone(true);
     holder.add(clone);
-    if (animations.length) {
+    if (boardToken && animations.length) {
       mixer = new THREE.AnimationMixer(clone);
       mixer.clipAction(animations[0]).play();
     }
@@ -101,9 +162,9 @@ function mountCharacter(container, characterId, boardToken) {
     rafId = requestAnimationFrame(tick);
     const dt = clock.getDelta();
     if (mixer) mixer.update(dt);
-    else {
-      holder.rotation.y = Math.sin(clock.elapsedTime * (boardToken ? 1.2 : 0.9)) * (boardToken ? 0.28 : 0.45);
-      holder.position.y = Math.abs(Math.sin(clock.elapsedTime * 2.1)) * (boardToken ? 0.025 : 0.06);
+    else if (boardToken) {
+      holder.rotation.y = Math.sin(clock.elapsedTime * 1.2) * 0.28;
+      holder.position.y = Math.abs(Math.sin(clock.elapsedTime * 2.1)) * 0.025;
     }
     renderer.render(scene, camera);
   };
@@ -112,6 +173,7 @@ function mountCharacter(container, characterId, boardToken) {
   return () => {
     disposed = true;
     cancelAnimationFrame(rafId);
+    removePreviewControls();
     renderer.dispose();
     if (renderer.domElement.parentNode === container) renderer.domElement.remove();
   };

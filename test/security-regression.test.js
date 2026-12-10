@@ -74,6 +74,7 @@ test("security regressions: malformed strokes stay alive and avatar uploads cann
   assert.match(csp, /script-src 'self' 'nonce-/);
   assert.match(csp, /style-src 'self' 'unsafe-inline' https:\/\/fonts\.googleapis\.com/);
   assert.match(csp, /font-src 'self' data: https:\/\/fonts\.gstatic\.com/);
+  assert.match(csp, /connect-src 'self' ws: wss: blob:/);
   assert.equal(page.headers.get("cross-origin-opener-policy"), "same-origin");
   const nonce = csp.match(/script-src 'self' 'nonce-([^']+)'/)[1];
   const html = await page.text();
