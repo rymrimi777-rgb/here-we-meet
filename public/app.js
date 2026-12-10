@@ -9,8 +9,8 @@ let activeView="",activeArg="",liveRooms=[],roomsLoaded=false,roomsError="",sele
 let chat=[],gs=null,dmQueue=[],pendingRoomCmd=null,activeDmPeer=null;
 let renderedDmIds=new Set(),renderedChatIds=new Set();
 const GAME_INFO={
- chess:{title:"Chess Room",players:"2 players + spectators",img:"assets/chess/pieces/wK.png",bg:"#ffc4e1",desc:"Real-time 2-player chess with clocks, checkmate, castling, en passant, promotion, draw & rematch."},
- "strawberry-seasons":{title:"Strawberry Seasons",players:"2-4 players + spectators",img:"assets/strawberry-seasons/stickers/strawberry.png",bg:"#ffeef4",desc:"Four seasons of village life: collect Strawberries and Happiness across 5 rings, forks, and event cards."},
+ chess:{title:"Chess Room",players:"2 players + spectators",img:"assets/web/games/chess-room.svg",desc:"Real-time 2-player chess with clocks, checkmate, castling, en passant, promotion, draw & rematch."},
+ "strawberry-seasons":{title:"Strawberry Seasons",players:"2-4 players + spectators",img:"assets/web/games/strawberry-seasons.svg",desc:"Four seasons of village life: collect Strawberries and Happiness across 5 rings, forks, and event cards."},
  jigsaw:{title:"Jigsaw Puzzle",players:"1–8 players co-op",img:"assets/web/games/apple.jpg",desc:"Drag and snap puzzle pieces together on a shared board."},
  coloring:{title:"Coloring Room",players:"1–8 players co-op",img:"assets/web/games/jelly.jpg",desc:"Draw together in real time on kawaii templates and download your creation."},
  memory:{title:"Memory Match",players:"1–8 players",img:"assets/web/games/rocket.jpg",desc:"Flip cards together to find all 8 matching kawaii pairs."},
