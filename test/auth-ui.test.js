@@ -32,3 +32,14 @@ test("support and badges are wired into profile, menu, and Ko-fi status", () => 
   assert.match(server, /Ko-fi verification is not configured/);
   assert.match(server, /memberships/);
 });
+
+test("developer badge is visible in My Corner and profile", () => {
+  const root = path.resolve(__dirname, "..");
+  const app = fs.readFileSync(path.join(root, "public/app.js"), "utf8");
+  const server = fs.readFileSync(path.join(root, "server.js"), "utf8");
+
+  assert.match(app, /<b>\$\{esc\(me\.name\)\}<\/b>\$\{me\.developer\?/);
+  assert.match(app, /badge-developer.*Developer/);
+  assert.match(server, /developerNames/);
+  assert.match(server, /developer:developerNames\.has/);
+});

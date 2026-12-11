@@ -67,7 +67,7 @@ Open `http://localhost:3000`.
 | `NODE_ENV` | unset | Set to `production` behind HTTPS so session cookies include `Secure` |
 | `KO_FI_URL` | `https://ko-fi.com/rimirym` | Public Ko-fi support page |
 | `KO_FI_VERIFICATION_TOKEN` | unset | Secret from Ko-fi webhook settings; required to activate supporter memberships |
-| `DEVELOPER_NAMES` | `rimirym` | Comma-separated account names that receive the Developer badge |
+| `DEVELOPER_NAMES` | `rymrimi` | Comma-separated account names that receive the Developer badge |
 
 ### Migrations
 All database schema updates run **non-destructively on startup** in `server.js`:

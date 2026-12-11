@@ -128,7 +128,7 @@ const verifyRoomPass=async(pw,stored)=>{if(!stored)return true;const [salt,hex]=
 const tokHash=t=>process.env.SESSION_SECRET?crypto.createHmac("sha256",process.env.SESSION_SECRET).update(t).digest("hex"):crypto.createHash("sha256").update(t).digest("hex");
 const legacyTokHash=t=>crypto.createHash("sha256").update(t).digest("hex");
 const ck=h=>Object.fromEntries((h||"").split(/;\s*/).filter(Boolean).map(c=>{const s=c.trim(),i=s.indexOf("=");return i<0?[s,""]:[s.slice(0,i),s.slice(i+1)]}));
-const developerNames=new Set((process.env.DEVELOPER_NAMES||"rimirym").split(",").map(s=>s.trim().toLowerCase()).filter(Boolean));
+const developerNames=new Set((process.env.DEVELOPER_NAMES||"rymrimi").split(",").map(s=>s.trim().toLowerCase()).filter(Boolean));
 const membershipFor=uid=>{
  const m=one("SELECT tier,active,expires_at FROM memberships WHERE uid=?",uid);
  if(!m||!m.active)return {supporter:false,tier:""};
