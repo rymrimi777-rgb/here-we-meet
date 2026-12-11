@@ -129,7 +129,7 @@ async function refreshHomeWidgets(){
   }catch{}
 }
 async function who(){me=(await (await fetch("/api/me")).json()).me;applyViewerTheme();if(me){connect();refreshFriendsPanel();refreshHomeWidgets()}else{setWsStatus("offline");renderFriendsPanel()}const c=$(".cal");return me}
-function gate(){V().innerHTML=`<h2 class="t box">Come on in</h2><div class="in"><p>Log in or make a new page. Names are 3-16 letters, numbers, _ or -.</p><form id="auth-form"><div class="row"><input id="gn" name="username" placeholder="Your name" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="16" aria-label="User name"><input id="gp" name="password" type="password" placeholder="Password (8+)" autocomplete="new-password" autocapitalize="none" spellcheck="false" maxlength="128" aria-label="Password"><button type="button" class="sm alt" id="gp-toggle" aria-label="Show password" aria-pressed="false">Show</button></div><div class="row"><button type="submit" id="gl">Log in</button><button type="button" class="alt" id="gr">Create my page</button></div><p class="err" id="ge"></p></form></div>`;
+function gate(){V().innerHTML=`<h2 class="t box">Come on in</h2><div class="in"><p>Log in or make a new page. Names are 3-16 letters, numbers, _ or -. Passwords need 8+ characters.</p><form id="auth-form"><div class="row"><input id="gn" name="username" placeholder="Your name" autocomplete="username" autocapitalize="none" spellcheck="false" minlength="3" maxlength="16" pattern="[A-Za-z0-9_-]{3,16}" required aria-label="User name"><input id="gp" name="password" type="password" placeholder="Password (8+)" autocomplete="new-password" autocapitalize="none" spellcheck="false" minlength="8" maxlength="128" required aria-label="Password"><button type="button" class="sm alt" id="gp-toggle" aria-label="Show password" aria-pressed="false">Show</button></div><div class="row"><button type="submit" id="gl">Log in</button><button type="submit" class="alt" id="gr" data-auth-action="register" formnovalidate>Create my page</button></div><p class="err" id="ge"></p></form></div>`;
  $("#gn").value="";
  $("#gp").value="";
  $("#gp").disabled=false;
@@ -147,14 +147,25 @@ function gate(){V().innerHTML=`<h2 class="t box">Come on in</h2><div class="in">
  };
  async function submitAuth(action){
   $("#ge").textContent="";
+  const name=$("#gn").value.trim();
+  const password=$("#gp").value;
+  if(!/^[A-Za-z0-9_-]{3,16}$/.test(name)){
+   $("#ge").textContent="Name: 3-16 letters, numbers, _ or -";
+   $("#gn").focus();
+   return;
+  }
+  if(password.length<8){
+   $("#ge").textContent="Password needs 8+ characters";
+   $("#gp").focus();
+   return;
+  }
   try{
-   await api(action,"POST",{name:$("#gn").value,pass:$("#gp").value});
+   await api(action,"POST",{name,pass:password});
    await who();
    reroute();
   }catch(e){$("#ge").textContent=e.message}
  }
- $("#auth-form").onsubmit=e=>{e.preventDefault();$("#gp").autocomplete="current-password";submitAuth("login")};
- $("#gr").onclick=()=>{$("#gp").autocomplete="new-password";submitAuth("register")};
+ $("#auth-form").onsubmit=e=>{e.preventDefault();submitAuth(e.submitter?.dataset.authAction==="register"?"register":"login")};
  $("#gn").onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();$("#gl").click()}};
  $("#gp").onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();$("#gl").click()}};
 }

@@ -13,4 +13,6 @@ test("account gate exposes an editable password field and show/hide control", ()
   assert.match(app, /id="gp-toggle"/);
   assert.match(app, /gp\.disabled=false/);
   assert.match(app, /gp\.readOnly=false/);
+  assert.match(app, /minlength="8"/);
+  assert.match(app, /Password needs 8\+ characters/);
 });
