@@ -16,3 +16,19 @@ test("account gate exposes an editable password field and show/hide control", ()
   assert.match(app, /minlength="8"/);
   assert.match(app, /Password needs 8\+ characters/);
 });
+
+test("support and badges are wired into profile, menu, and Ko-fi status", () => {
+  const root = path.resolve(__dirname, "..");
+  const app = fs.readFileSync(path.join(root, "public/app.js"), "utf8");
+  const html = fs.readFileSync(path.join(root, "public/index.html"), "utf8");
+  const server = fs.readFileSync(path.join(root, "server.js"), "utf8");
+
+  assert.match(app, /async function support\(\)/);
+  assert.match(app, /copy-kofi/);
+  assert.match(app, /badge-supporter/);
+  assert.match(app, /badge-developer/);
+  assert.match(html, /support:\["Support"/);
+  assert.match(server, /KO_FI_VERIFICATION_TOKEN/);
+  assert.match(server, /Ko-fi verification is not configured/);
+  assert.match(server, /memberships/);
+});

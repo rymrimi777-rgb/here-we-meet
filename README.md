@@ -65,9 +65,17 @@ Open `http://localhost:3000`.
 | `SESSION_SECRET` | unset (SHA-256 fallback) | Recommended random secret used for HMAC-hashing session tokens |
 | `ALLOWED_ORIGINS` | unset (same-host allowed) | Comma-separated list of allowed WebSocket origins behind reverse proxies or custom domains |
 | `NODE_ENV` | unset | Set to `production` behind HTTPS so session cookies include `Secure` |
+| `KO_FI_URL` | `https://ko-fi.com/rimirym` | Public Ko-fi support page |
+| `KO_FI_VERIFICATION_TOKEN` | unset | Secret from Ko-fi webhook settings; required to activate supporter memberships |
+| `DEVELOPER_NAMES` | `rimirym` | Comma-separated account names that receive the Developer badge |
 
 ### Migrations
 All database schema updates run **non-destructively on startup** in `server.js`:
 - Legacy `users` rows are preserved while safely adding missing `theme_color`, `theme_mode`, and `theme_preset` columns (`ALTER TABLE users ADD COLUMN ...`).
 - New tables (such as `diary`) use `CREATE TABLE IF NOT EXISTS`.
 - Ensure the directory containing `DATABASE_PATH` and `UPLOADS_DIR` sits on persistent writable storage before deploying.
+
+### Ko-fi Support and Membership Badges
+- Configure `KO_FI_URL` and `KO_FI_VERIFICATION_TOKEN` in the host environment.
+- In Ko-fi webhook settings, send events to `https://your-domain/api/kofi/webhook`.
+- Ask supporters to include `HWM:TheirAccountName` in the payment message so Ko-fi events can activate the matching account badge.

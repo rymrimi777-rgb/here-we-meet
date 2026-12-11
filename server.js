@@ -64,6 +64,7 @@ CREATE TABLE IF NOT EXISTS scores(uid INTEGER,game TEXT,score INTEGER,ts INTEGER
 CREATE TABLE IF NOT EXISTS achievements(uid INTEGER,key TEXT,earned INTEGER,PRIMARY KEY(uid,key));
 CREATE TABLE IF NOT EXISTS game_events(id INTEGER PRIMARY KEY,uid INTEGER,game TEXT,action TEXT,ts INTEGER);
 CREATE TABLE IF NOT EXISTS diary(id INTEGER PRIMARY KEY,uid INTEGER,text TEXT,sticker TEXT DEFAULT '',ts INTEGER);
+CREATE TABLE IF NOT EXISTS memberships(uid INTEGER PRIMARY KEY,tier TEXT DEFAULT 'supporter',active INTEGER DEFAULT 0,expires_at INTEGER DEFAULT 0,source TEXT DEFAULT '',external_id TEXT DEFAULT '',updated_at INTEGER DEFAULT 0);
 CREATE INDEX IF NOT EXISTS idx_posts_ts ON posts(ts DESC);
 CREATE INDEX IF NOT EXISTS idx_messages_pair ON msgs(a,b,id);
 CREATE INDEX IF NOT EXISTS idx_guestbook_user ON guest(to_uid,id);
@@ -95,6 +96,7 @@ app.use((req,res,next)=>{
  next();
 });
 app.use(express.json({limit:"100kb"}));
+app.use(express.urlencoded({extended:false,limit:"32kb"}));
 app.use("/vendor/three",express.static(path.join(__dirname,"node_modules","three"),{maxAge:"7d"}));
 app.get("/health",(_req,res)=>res.json({ok:true,service:"here-we-meet",database:"persistent"}));
 const indexHtmlPath=path.join(__dirname,"public","index.html");
@@ -126,6 +128,13 @@ const verifyRoomPass=async(pw,stored)=>{if(!stored)return true;const [salt,hex]=
 const tokHash=t=>process.env.SESSION_SECRET?crypto.createHmac("sha256",process.env.SESSION_SECRET).update(t).digest("hex"):crypto.createHash("sha256").update(t).digest("hex");
 const legacyTokHash=t=>crypto.createHash("sha256").update(t).digest("hex");
 const ck=h=>Object.fromEntries((h||"").split(/;\s*/).filter(Boolean).map(c=>{const s=c.trim(),i=s.indexOf("=");return i<0?[s,""]:[s.slice(0,i),s.slice(i+1)]}));
+const developerNames=new Set((process.env.DEVELOPER_NAMES||"rimirym").split(",").map(s=>s.trim().toLowerCase()).filter(Boolean));
+const membershipFor=uid=>{
+ const m=one("SELECT tier,active,expires_at FROM memberships WHERE uid=?",uid);
+ if(!m||!m.active)return {supporter:false,tier:""};
+ if(m.expires_at&&m.expires_at<Date.now())return {supporter:false,tier:""};
+ return {supporter:true,tier:String(m.tier||"supporter").slice(0,32)};
+};
 const who=req=>{
  const t=ck(req.headers.cookie).t;if(!t)return null;
  let token=tokHash(t),r=one("SELECT uid,created FROM sess WHERE token=?",token);
@@ -138,13 +147,17 @@ const who=req=>{
  if(!r.created||r.created<Date.now()-30*24*60*60*1000){run("DELETE FROM sess WHERE token=?",token);return null}
  const u=one("SELECT id,name,avatar,bio,bg,color,theme_color,theme_mode,theme_preset FROM users WHERE id=?",r.uid);
  if(!u)return null;
+ const member=membershipFor(u.id);
  return {
   ...u,
   bg:/^(stickers|backgrounds)\/[a-zA-Z0-9_-]+\.(png|jpe?g|gif|webp)$|^[a-zA-Z0-9_-]+\.(png|jpe?g|gif|webp)$/.test(u.bg||"")?u.bg:"",
   color:/^#[0-9a-f]{6}$/i.test(u.color||"")?u.color:"#f4679f",
   theme_color:/^#[0-9a-f]{6}$/i.test(u.theme_color||"")?u.theme_color:"#2d76a8",
   theme_mode:u.theme_mode==="night"?"night":"day",
-  theme_preset:/^[a-z0-9-]{1,32}$/i.test(u.theme_preset||"")?u.theme_preset:"calm-blue"
+  theme_preset:/^[a-z0-9-]{1,32}$/i.test(u.theme_preset||"")?u.theme_preset:"calm-blue",
+  developer:developerNames.has(String(u.name).toLowerCase()),
+  supporter:member.supporter,
+  supporter_tier:member.tier
  };
 };
 const need=(req,res,next)=>{req.me=who(req);req.me?next():res.status(401).json({error:"Please log in"})};
@@ -179,13 +192,41 @@ app.post("/api/logout-all",need,(req,res)=>{
  res.json({ok:1});
 });
 app.get("/api/me",(req,res)=>res.json({me:who(req)}));
+app.get("/api/support",need,(req,res)=>{
+ const rawUrl=String(process.env.KO_FI_URL||"https://ko-fi.com/rimirym").trim();
+ const kofiUrl=/^https?:\/\/[^\s<>"']{8,300}$/i.test(rawUrl)&&/ko-fi\.com/i.test(rawUrl)?rawUrl:"https://ko-fi.com/rimirym";
+ const member=membershipFor(req.me.id);
+ res.json({kofiUrl,username:req.me.name,developer:developerNames.has(String(req.me.name).toLowerCase()),supporter:member.supporter,tier:member.tier});
+});
+app.post("/api/kofi/webhook",centralLimit({keyFn:r=>r.ip,max:30,name:"kofi-webhook"}),(req,res)=>{
+ const secret=String(process.env.KO_FI_VERIFICATION_TOKEN||"").trim();
+ if(!secret)return res.status(503).json({error:"Ko-fi verification is not configured"});
+ let data={};
+ try{data=typeof req.body?.data==="string"?JSON.parse(req.body.data):req.body?.data||{}}catch{return res.status(400).json({error:"Invalid Ko-fi payload"})}
+ if(typeof data.verification_token==="string"&&data.verification_token===secret){
+  const message=String(data.message||"");
+  const tagged=message.match(/\bHWM:([A-Za-z0-9_-]{3,16})\b/i);
+  const candidate=tagged?.[1]||String(data.from_name||"").trim();
+  const u=candidate?one("SELECT id,name FROM users WHERE name=?",candidate):null;
+  if(u){
+   const isSubscription=String(data.is_subscription_payment||"").toLowerCase()==="true"||String(data.type||"").toLowerCase().includes("subscription");
+   const tier=String(data.tier_name||"Supporter").trim().slice(0,32)||"Supporter";
+   const expires=isSubscription?Date.now()+31*24*60*60*1000:Date.now()+30*24*60*60*1000;
+   run("INSERT INTO memberships(uid,tier,active,expires_at,source,external_id,updated_at) VALUES(?,?,?,?,?,?,?) ON CONFLICT(uid) DO UPDATE SET tier=excluded.tier,active=1,expires_at=excluded.expires_at,source='kofi',external_id=excluded.external_id,updated_at=excluded.updated_at",
+    u.id,tier,1,expires,String(data.kofi_transaction_id||data.transaction_id||"").slice(0,64),Date.now());
+  }
+  return res.json({ok:true,matched:!!u});
+ }
+ return res.status(401).json({error:"Invalid Ko-fi verification token"});
+});
 const online=new Map(); // uid -> Set(ws)
 const isOn=id=>online.has(id);
 app.get("/api/users",need,(req,res)=>res.json(q("SELECT id,name,avatar FROM users WHERE id!=? AND id NOT IN(SELECT a FROM blocks WHERE b=?) ORDER BY id DESC LIMIT 60",req.me.id,req.me.id).map(u=>({...u,online:isOn(u.id)}))));
 app.get("/api/user/:name",need,(req,res)=>{const u=one("SELECT id,name,avatar,bio,bg,color,theme_color,theme_mode,theme_preset FROM users WHERE name=?",req.params.name);if(!u)return res.status(404).json({error:"No such user"});
  if(one("SELECT 1 FROM blocks WHERE a=? AND b=?",u.id,req.me.id))return res.status(403).json({error:"This page is not available"});
  const f=one("SELECT status,a FROM friends WHERE (a=? AND b=?) OR (a=? AND b=?)",req.me.id,u.id,u.id,req.me.id);
- res.json({...u,online:isOn(u.id),friend:f?(f.status==="ok"?"friends":f.a===req.me.id?"sent":"received"):"none",
+ const member=membershipFor(u.id);
+ res.json({...u,online:isOn(u.id),developer:developerNames.has(String(u.name).toLowerCase()),supporter:member.supporter,supporter_tier:member.tier,friend:f?(f.status==="ok"?"friends":f.a===req.me.id?"sent":"received"):"none",
   guestbook:q("SELECT g.id,g.text,g.ts,u.name,u.avatar FROM guest g JOIN users u ON u.id=g.from_uid WHERE g.to_uid=? ORDER BY g.id DESC LIMIT 30",u.id),
   best:q("SELECT game,MAX(score) s FROM scores WHERE uid=? GROUP BY game",u.id)})});
 app.put("/api/me",need,centralLimit({keyFn:r=>r.me.id,max:30,name:"profile"}),(req,res)=>{const b=req.body&&typeof req.body==="object"?req.body:{};

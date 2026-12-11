@@ -122,6 +122,9 @@ a{color:var(--link)}img{max-width:100%;display:block}
 .dm-pill{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border:2px solid var(--border);background:var(--surface);color:var(--text);text-decoration:none;font-size:13px;font-weight:700}
 .dm-pill.active{background:var(--accent);color:var(--btn-text);border-color:var(--accent-dark)}
 .dm-badge{padding:0 5px;background:#e0315c;color:#fff;font-size:11px;font-weight:700}
+.badge-developer{background:#203b73;color:#fff;border:1px solid #10244b}
+.badge-supporter{background:#fff1a8;color:#6b4b00;border:1px solid #d4a72c}
+.support-card{background:var(--accent-soft)}
 #cv{touch-action:none}
 .ss-wrap{font-family:"Nunito","Zen Maru Gothic",system-ui,sans-serif;color:#3A2433;display:flex;flex-direction:column;gap:10px}
 .ss-wrap h3,.ss-banner b{font-family:"Fredoka","Nunito",sans-serif}
@@ -305,7 +308,7 @@ footer{padding:14px;text-align:center;font-size:12px;border-top:2px dashed var(-
 <button type="button" id="friends-toggle" class="friends-fab" hidden aria-expanded="false" aria-controls="friends-panel">Friends</button>
 
 <script>
-const S={home:["Home"],"my-space":["My Space",2,"Your personal homepage: avatar, bio, music, widgets and friends."],community:["Community",2,"Posts, comments, likes, following and discovering new people."],gallery:["Gallery",2,"Photo albums and shared artwork."],diary:["Diary",2,"Daily entries, public or private."],friends:["Friends",2,"Requests, friend list and online status."],messages:["Messages",2,"Private chats with unread badges."],guestbook:["Guestbook",2,"Leave notes on someone’s page."],"game-plaza":["Game Plaza",4,"Eight playable games including Chess Room and Kawaii Path, shared rooms, achievements and player scores."],"gaming-profile":["Gaming Profile"],"achievements":["Achievements"],customize:["Customize",2,"Backgrounds, stickers, GIFs, colors and widget layout."]};
+const S={home:["Home"],"my-space":["My Space",2,"Your personal homepage: avatar, bio, music, widgets and friends."],community:["Community",2,"Posts, comments, likes, following and discovering new people."],support:["Support",2,"Support Here We Meet, manage your supporter badge, and share project links."],gallery:["Gallery",2,"Photo albums and shared artwork."],diary:["Diary",2,"Daily entries, public or private."],friends:["Friends",2,"Requests, friend list and online status."],messages:["Messages",2,"Private chats with unread badges."],guestbook:["Guestbook",2,"Leave notes on someone’s page."],"game-plaza":["Game Plaza",4,"Eight playable games including Chess Room and Kawaii Path, shared rooms, achievements and player scores."],"gaming-profile":["Gaming Profile"],"achievements":["Achievements"],customize:["Customize",2,"Backgrounds, stickers, GIFs, colors and widget layout."]};
 const tabs=document.getElementById("tabs"),menu=document.getElementById("menu");
 for(const k in S){for(const [el,wrap] of [[tabs,"li"],[menu,""]]){const a=document.createElement("a");a.href="#"+k;a.textContent=S[k][0];a.dataset.k=k;if(wrap){const li=document.createElement("li");li.append(a);el.append(li)}else el.append(a)}}
 function route(){const k=(location.hash||"#home").slice(1),parts=k.split("/"),rawKey=parts[0];
@@ -326,6 +329,6 @@ addEventListener("hashchange",route);route();window.reroute=route;
 <script type="module" src="three-characters.js"></script>
 <script type="module" src="three-dice.js"></script>
 <script src="strawberry-seasons.js"></script>
-<script src="app.js?v=20261211-passwordfix"></script>
+<script src="app.js?v=20261211-support"></script>
 </body>
 </html>
