@@ -18,6 +18,16 @@ const GAME_INFO={
  crossword:{title:"Crossword Puzzle",players:"1–8 players",img:"assets/web/games/space.jpg",desc:"Solve intersecting clues together on a shared mini crossword grid."},
  quiz:{title:"Quiz Room",players:"1–8 players",img:"assets/web/games/poster.jpg",desc:"Answer timed trivia rounds live and compete for the top score."}
 };
+const GAME_GUIDES={
+ chess:["2 players move White and Black in turn; spectators watch.", "Move one piece per turn according to chess rules. Checkmate wins; stalemate and other draws end without a winner.", "Use clocks if set, and offer a draw or resign when needed."],
+ "strawberry-seasons":["2-4 players choose characters, then the host starts the room.", "On your turn, press Roll Die, move the shown number of tiles, and choose a branch whenever a fork appears.", "Spring, Summer, Autumn, and Winter each have 5 rounds. Collect Strawberries and Happiness, complete milestones, and boost rewards on the matching season ring.", "Reach the Finish early for +4 Happiness. In Winter, every 3 Strawberries gives 1 extra point and every milestone gives 3 points; the highest final score wins."],
+ jigsaw:["1-8 players work together on the same puzzle.", "Drag pieces, rotate only if the game allows it, and place matching edges until every piece is in position.", "Completing the puzzle finishes the round and saves the team score."],
+ coloring:["1-8 players draw together on the selected template.", "Choose a color and brush width, then draw directly on the canvas. The Eraser removes strokes.", "The host can finish the session and save the result."],
+ memory:["1-8 players take turns or play together.", "Flip two cards. A matching pair stays face-up and counts toward the 8 pairs.", "Complete all pairs to finish and save the room scores."],
+ difference:["1-8 players inspect both pictures.", "Tap five differences in the right picture. Found spots become marked.", "Finding all five changes completes the challenge and saves scores."],
+ crossword:["1-8 players solve the shared crossword.", "Read each clue, enter the matching word, and press Check.", "Correct answers fill the shared grid. Solve every word to finish."],
+ quiz:["1-8 players answer the timed quiz rounds.", "Choose one answer for each question before time runs out.", "Each round awards points, and the highest total wins."]
+};
 function setWsStatus(st){wsState=st;const label=st==="online"?"Connected":st==="connecting"?"Connecting...":"Offline — reconnecting...";const el=$("#ws-status");if(el){if(!me){el.hidden=true}else{el.hidden=false;el.dataset.state=st;el.textContent=label}}const rc=$("#room-conn");if(rc){rc.textContent=label;rc.dataset.state=st}const dc=$("#dm-conn");if(dc){dc.textContent=label;dc.dataset.state=st}}
 async function api(u,m="GET",b){try{const r=await fetch("/api/"+u,{method:m,headers:{"Content-Type":"application/json"},body:b?JSON.stringify(b):undefined});const j=await r.json();if(!r.ok){if(r.status===401){me=null;if(ws){try{ws.close()}catch{}}gate()}throw new Error(j.error||"Something went wrong")}return j}catch(e){note(e.message,1);throw e}}
 function note(t,bad){let n=$("#toast");if(!n){n=document.createElement("div");n.id="toast";n.setAttribute("role","status");n.style.cssText="position:fixed;right:12px;bottom:12px;z-index:99;padding:8px 14px;border:2px solid #c23f78;background:#fff;color:#4b2a40;max-width:300px;box-shadow:0 3px 10px rgba(0,0,0,.15)";document.body.append(n)}
@@ -382,6 +392,7 @@ async function plaza(arg){
   <div><b>Game Catalog</b> <span class="note">Click any game to launch a new room</span>
    <div class="catalog" id="cat-grid">${Object.entries(GAME_INFO).map(([id,g])=>`<button type="button" class="cat-card${selectedGame===id?" sel":""}" data-game="${id}" aria-pressed="${selectedGame===id}"><img src="${esc(g.img)}" alt="" style="${g.bg?`object-fit:contain;padding:8px;background:${g.bg}`:""}"><b>${esc(g.title)}</b><small>${esc(g.players)}</small></button>`).join("")}</div>
   </div>
+  <div class="card" id="game-guide" style="text-align:left"><b>How to play ${esc(GAME_INFO[selectedGame]?.title||"this game")}</b><ol id="game-guide-list" style="margin:8px 0 0;padding-inline-start:24px">${(GAME_GUIDES[selectedGame]||["Choose a room option, follow the on-screen actions, and share the room with friends."]).map(line=>`<li>${esc(line)}</li>`).join("")}</ol></div>
   <div class="card" id="launch-box"></div>
   <div class="card"><b>Join Private Room by Code</b><div class="row"><input id="jc" maxlength="12" placeholder="Room code (12 characters)" autocomplete="off"><input id="jpw" type="password" maxlength="64" placeholder="Optional room password" autocomplete="current-password"><button type="button" id="jb" class="alt">Join with Code</button></div></div>
   <div class="card"><div class="row" style="margin:0 0 6px;justify-content:space-between"><b>Active Public Rooms</b><button type="button" class="sm alt" id="ref-rooms">Refresh</button></div><div id="pub-rooms"></div></div>
@@ -398,6 +409,10 @@ async function plaza(arg){
   const c=e.target.closest("[data-game]");if(!c)return;
   selectedGame=c.dataset.game;
   $("#cat-grid").querySelectorAll(".cat-card").forEach(b=>{const on=b.dataset.game===selectedGame;b.classList.toggle("sel",on);b.setAttribute("aria-pressed",String(on))});
+  const guideTitle=$("#game-guide").querySelector("b");
+  if(guideTitle)guideTitle.textContent="How to play "+(GAME_INFO[selectedGame]?.title||"this game");
+  const guideList=$("#game-guide-list");
+  if(guideList)guideList.innerHTML=(GAME_GUIDES[selectedGame]||["Choose a room option, follow the on-screen actions, and share the room with friends."]).map(line=>`<li>${esc(line)}</li>`).join("");
   renderLaunch();
  };
  $("#ret-room")?.addEventListener("click",()=>inRoom());

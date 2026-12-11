@@ -43,3 +43,18 @@ test("developer badge is visible in My Corner and profile", () => {
   assert.match(server, /developerNames/);
   assert.match(server, /developer:developerNames\.has/);
 });
+
+test("Game Plaza includes a centered how-to-play guide for every catalog game", () => {
+  const root = path.resolve(__dirname, "..");
+  const app = fs.readFileSync(path.join(root, "public/app.js"), "utf8");
+  const ss = fs.readFileSync(path.join(root, "public/strawberry-seasons.js"), "utf8");
+
+  assert.match(app, /id="game-guide"/);
+  assert.match(app, /How to play \$\{esc/);
+  assert.match(app, /GAME_GUIDES/);
+  for (const game of ["chess", "strawberry-seasons", "jigsaw", "coloring", "memory", "difference", "crossword", "quiz"]) {
+    assert.match(app, new RegExp(game.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
+  }
+  assert.match(ss, /How to play Strawberry Seasons/);
+  assert.match(ss, /highest final score wins/);
+});

@@ -112,7 +112,14 @@
         <button type="button" class="ss-help-btn alt" id="ss-help-btn" aria-expanded="false" aria-controls="ss-help-box"><img src="${SS_ASSETS}stickers/icon-info.png" alt="Rules help"><span>Rules</span></button>
       </div>
       <div id="ss-help-box" class="card ss-help" hidden>
-        <b>How to play Strawberry Seasons:</b> Roll the die and move along the village rings. Choose branches at forks. Collect Strawberries and Happiness across Spring, Summer, Autumn, and Winter. Reaching Finish early gives +4 Happiness. Highest final Happiness after Winter scoring wins.
+        <b>How to play Strawberry Seasons:</b>
+        <ol style="margin:8px 0 0;padding-inline-start:24px">
+          <li>2-4 players choose a character. The host starts when at least 2 players are ready.</li>
+          <li>On your turn, press Roll Die. Move along the village rings and choose a branch whenever a fork appears.</li>
+          <li>Visit Friends, Work, Growth, Rest, Adventure, or Chance tiles. Your tile rewards are doubled on the boosted ring for the current season.</li>
+          <li>Spring: Graduate by reaching 3 Study for +3 Happiness. Summer: Traveler after 3 Adventures for +3 Happiness. Autumn: spend 8 Strawberries for Homeowner (+3 Happiness). Any time: reach 5 Friends for Friend Circle (+3 Happiness).</li>
+          <li>Reaching Finish early gives +4 Happiness. After Winter, every 3 Strawberries adds 1 point and every milestone adds 3 points. The highest final score wins.</li>
+        </ol>
       </div>
       ${resultsHtml}
       <div class="ss-players">
