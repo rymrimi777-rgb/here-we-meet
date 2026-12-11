@@ -129,9 +129,35 @@ async function refreshHomeWidgets(){
   }catch{}
 }
 async function who(){me=(await (await fetch("/api/me")).json()).me;applyViewerTheme();if(me){connect();refreshFriendsPanel();refreshHomeWidgets()}else{setWsStatus("offline");renderFriendsPanel()}const c=$(".cal");return me}
-function gate(){V().innerHTML=`<h2 class="t box">Come on in</h2><div class="in"><p>Log in or make a new page. Names are 3-16 letters, numbers, _ or -.</p><div class="row"><input id="gn" placeholder="Your name" autocomplete="username" maxlength="16"><input id="gp" type="password" placeholder="Password (8+)" autocomplete="current-password" maxlength="128"></div><div class="row"><button id="gl">Log in</button><button class="alt" id="gr">Create my page</button></div><p class="err" id="ge"></p></div>`;
- $("#gp").onkeydown=e=>e.key==="Enter"&&$("#gl").click();
- for(const [id,u] of [["gl","login"],["gr","register"]])$("#"+id).onclick=async()=>{try{await api(u,"POST",{name:$("#gn").value,pass:$("#gp").value});await who();reroute()}catch(e){$("#ge").textContent=e.message}}}
+function gate(){V().innerHTML=`<h2 class="t box">Come on in</h2><div class="in"><p>Log in or make a new page. Names are 3-16 letters, numbers, _ or -.</p><form id="auth-form"><div class="row"><input id="gn" name="username" placeholder="Your name" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="16" aria-label="User name"><input id="gp" name="password" type="password" placeholder="Password (8+)" autocomplete="new-password" autocapitalize="none" spellcheck="false" maxlength="128" aria-label="Password"><button type="button" class="sm alt" id="gp-toggle" aria-label="Show password" aria-pressed="false">Show</button></div><div class="row"><button type="submit" id="gl">Log in</button><button type="button" class="alt" id="gr">Create my page</button></div><p class="err" id="ge"></p></form></div>`;
+ $("#gn").value="";
+ $("#gp").value="";
+ $("#gp").disabled=false;
+ $("#gp").readOnly=false;
+ $("#gp-toggle").onclick=()=>{
+  const gp=$("#gp"),show=gp.type==="password";
+  gp.type=show?"text":"password";
+  gp.disabled=false;
+  gp.readOnly=false;
+  gp.focus();
+  const toggle=$("#gp-toggle");
+  toggle.textContent=show?"Hide":"Show";
+  toggle.setAttribute("aria-label",show?"Hide password":"Show password");
+  toggle.setAttribute("aria-pressed",String(show));
+ };
+ async function submitAuth(action){
+  $("#ge").textContent="";
+  try{
+   await api(action,"POST",{name:$("#gn").value,pass:$("#gp").value});
+   await who();
+   reroute();
+  }catch(e){$("#ge").textContent=e.message}
+ }
+ $("#auth-form").onsubmit=e=>{e.preventDefault();$("#gp").autocomplete="current-password";submitAuth("login")};
+ $("#gr").onclick=()=>{$("#gp").autocomplete="new-password";submitAuth("register")};
+ $("#gn").onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();$("#gl").click()}};
+ $("#gp").onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();$("#gl").click()}};
+}
 const hd=t=>`<h2 class="t box-hd">${t}</h2>`;
 const ago=t=>new Date(t).toLocaleString("en",{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"});
 async function show(k,arg){activeView=k;activeArg=arg||"";if(k!=="messages")activeDmPeer=null;clearInterval(chessClockTick);await who();onMsg={};if(!me){return gate()}
